@@ -440,6 +440,7 @@ if(!studioMode && isProductionCmsEnabled()){
   await writeFile(join(outputRoot,"admin","login","index.html"),loginHtml);
   await cp(join(root,"studio","login.js"),join(outputRoot,"admin","login.js"));
   await cp(join(root,"studio","studio.css"),join(outputRoot,"admin","studio.css"));
+  await cp(join(root,"studio","studio.css"),join(outputRoot,"studio.css"));
   await cp(join(root,"studio","studio.css"),join(outputRoot,"admin.css"));
   await cp(join(root,"studio","login.js"),join(outputRoot,"login.js"));
 }
