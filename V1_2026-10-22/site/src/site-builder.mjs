@@ -432,7 +432,7 @@ const baseCss=await readFile(join(root,"styles.css"),"utf8"); const platformCss=
 if(!studioMode && isProductionCmsEnabled()){
   await mkdir(join(outputRoot,"admin","login"),{recursive:true});
   const adminHtml=(await readFile(join(root,"studio","index.html"),"utf8")).replace(/href="studio\.css(?:\?[^\"]*)?"/,'href="admin.css"').replace(/src="studio\.js(?:\?[^\"]*)?"/,'src="admin.js"').replace('data-preview-link href="/preview/"','data-preview-link href="../index.html"').replace('data-site-link href="/production/"','data-site-link href="../index.html"').replace('data-site-link href="/"','data-site-link href="../index.html"');
-  const loginHtml=(await readFile(join(root,"studio","login.html"),"utf8")).replace('href="../studio.css"','href="../admin.css"');
+  const loginHtml=(await readFile(join(root,"studio","login.html"),"utf8")).replace('href="../studio.css"','href="../admin.css"').replace('href="/signup/"','href="../../signup/"');
   await writeFile(join(outputRoot,"admin","index.html"),adminHtml);
   await cp(join(root,"studio","studio.css"),join(outputRoot,"admin","admin.css"));
   await cp(join(root,"studio","studio.js"),join(outputRoot,"admin","admin.js"));

@@ -1,4 +1,4 @@
-import { enforceRateLimit, handleError, json, login, productionCmsUnavailable, requireSameOrigin, responseWithCookies, sessionCookies } from "../../api/_lib/http.js";
+import { enforceRateLimit, handleError, json, login, productionCmsUnavailable, requireAdmin, requireSameOrigin, responseWithCookies, sessionCookies } from "../../api/_lib/http.js";
 export default { async fetch(request) {
   const unavailable = productionCmsUnavailable(); if (unavailable) return unavailable;
   if (request.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
@@ -8,6 +8,7 @@ export default { async fetch(request) {
     const { email, password } = await request.json();
     if (!email || !password) return json({ ok: false, error: "Email and password are required." }, 422);
     const tokens = await login(email, password);
-    return responseWithCookies({ ok: true, expiresIn: tokens.expires_in }, 200, sessionCookies(tokens));
+    const admin = await requireAdmin(new Request(request.url, { headers: { cookie: `__Host-virsapur_access=${encodeURIComponent(tokens.access_token)}` } }));
+    return responseWithCookies({ ok: true, expiresIn: tokens.expires_in, role: admin.profile.role }, 200, sessionCookies(tokens));
   } catch (error) { return handleError(error); }
 } };
