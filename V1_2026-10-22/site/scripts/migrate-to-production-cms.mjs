@@ -55,6 +55,9 @@ const rows = bundle.records.map(record => ({
   updated_at: now
 }));
 await writeBatches("/rest/v1/cms_records", rows, { on_conflict: "collection,id" });
-const liveRows = bundle.records.filter(record => record.status === "published").map(record => ({ content_kind: "record", collection: record.collection, record_id: record.id, data: record.data, content_version: `baseline-${bundle.checksum.slice(7,23)}`, live_at: now }));
+// Approved media remains in the working library as draft records, but its
+// cleared derivatives are required to render published content. Include only
+// those explicitly production-cleared media entries in the read-only live set.
+const liveRows = bundle.records.filter(record => record.status === "published" || (record.collection === "media" && record.data?.productionCleared === true)).map(record => ({ content_kind: "record", collection: record.collection, record_id: record.id, data: record.data, content_version: `baseline-${bundle.checksum.slice(7,23)}`, live_at: now }));
 await writeBatches("/rest/v1/cms_live_snapshots", liveRows, { on_conflict: "content_kind,collection,record_id" });
 console.log("Hosted import completed. Run the verification script before changing CMS_DATA_MODE in Vercel.");
