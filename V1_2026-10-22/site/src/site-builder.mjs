@@ -432,13 +432,16 @@ const baseCss=await readFile(join(root,"styles.css"),"utf8"); const platformCss=
 if(!studioMode && isProductionCmsEnabled()){
   await mkdir(join(outputRoot,"admin","login"),{recursive:true});
   const adminHtml=(await readFile(join(root,"studio","index.html"),"utf8")).replace(/href="studio\.css(?:\?[^\"]*)?"/,'href="admin.css"').replace(/src="studio\.js(?:\?[^\"]*)?"/,'src="admin.js"').replace('data-preview-link href="/preview/"','data-preview-link href="../index.html"').replace('data-site-link href="/production/"','data-site-link href="../index.html"').replace('data-site-link href="/"','data-site-link href="../index.html"');
-  const loginHtml=(await readFile(join(root,"studio","login.html"),"utf8")).replace('href="../studio.css"','href="../admin.css"').replace('href="/signup/"','href="../../signup/"');
+  const loginHtml=(await readFile(join(root,"studio","login.html"),"utf8")).replace('href="/signup/"','href="../../signup/"');
   await writeFile(join(outputRoot,"admin","index.html"),adminHtml);
   await cp(join(root,"studio","studio.css"),join(outputRoot,"admin","admin.css"));
   await cp(join(root,"studio","studio.js"),join(outputRoot,"admin","admin.js"));
   for(const file of ["local-tools.js","local-editor.js","relationship-editor.js","media-editor.js","quotes.js"])await cp(join(root,"studio",file),join(outputRoot,"admin",file));
   await writeFile(join(outputRoot,"admin","login","index.html"),loginHtml);
   await cp(join(root,"studio","login.js"),join(outputRoot,"admin","login.js"));
+  await cp(join(root,"studio","studio.css"),join(outputRoot,"admin","studio.css"));
+  await cp(join(root,"studio","studio.css"),join(outputRoot,"admin.css"));
+  await cp(join(root,"studio","login.js"),join(outputRoot,"login.js"));
 }
 console.log(`Built ${routeManifest.length} ${mode} routes (${sitemapRoutes.length} indexable) in ${outputRoot}.`);
 await cp(join(root,'components/tour-builder.js'),join(outputRoot,'components/tour-builder.js'));
