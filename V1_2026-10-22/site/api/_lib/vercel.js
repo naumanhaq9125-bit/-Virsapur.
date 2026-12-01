@@ -28,7 +28,6 @@ export async function createStagedDeployment(publication) {
     name: config.vercelProjectName,
     target: "production",
     gitSource: { type: config.vercelGitProvider, repoId: config.vercelGitRepositoryId, ref: config.vercelGitRef },
-    env: { PRODUCTION_CMS_ENABLED: "true", CMS_DATA_MODE: "production", CMS_PUBLICATION_VERSION: publication.id, CMS_CONTENT_VERSION: publication.content_version },
     meta: { virsapurPublicationVersion: publication.id, virsapurContentVersion: publication.content_version }
   } });
 }
@@ -40,14 +39,23 @@ export function promoteExactDeployment(deploymentId) {
   return vercelRequest(`/v10/projects/${encodeURIComponent(config.vercelProjectId)}/promote/${encodeURIComponent(deploymentId)}`, { method: "POST", body: {} });
 }
 
-export async function verifyProductionContentVersion(contentVersion, attempts = 6) {
-  const config = cmsConfig();
-  if (!config.siteOrigin) throw Object.assign(new Error("SITE_ORIGIN is required for post-promotion verification."), { status: 503 });
+async function verifyContentVersionAt(origin, contentVersion, attempts) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const response = await fetch(`${config.siteOrigin}/?virsapur-release-check=${encodeURIComponent(contentVersion)}-${Date.now()}`, { headers: { "cache-control": "no-cache" }, cache: "no-store", redirect: "follow" });
-    const html = response.ok ? await response.text() : "";
-    if (html.includes(`<meta name="virsapur-content-version" content="${contentVersion}">`)) return true;
+    try {
+      const response = await fetch(`${origin}/?virsapur-release-check=${encodeURIComponent(contentVersion)}-${Date.now()}`, { headers: { "cache-control": "no-cache" }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(2000) });
+      const html = response.ok ? await response.text() : "";
+      if (html.includes(`<meta name="virsapur-content-version" content="${contentVersion}">`)) return true;
+    } catch { /* Retry transient propagation or network failures. */ }
     if (attempt < attempts - 1) await new Promise(resolve => setTimeout(resolve, 1000));
   }
   return false;
+}
+export async function verifyDeploymentContentVersion(deploymentUrl, contentVersion, attempts = 3) {
+  if (!/^[a-z0-9-]+\.vercel\.app$/i.test(deploymentUrl || "")) throw new Error("Candidate deployment URL is invalid.");
+  return verifyContentVersionAt(`https://${deploymentUrl}`, contentVersion, attempts);
+}
+export async function verifyProductionContentVersion(contentVersion, attempts = 12) {
+  const config = cmsConfig();
+  if (!config.siteOrigin) throw Object.assign(new Error("SITE_ORIGIN is required for post-promotion verification."), { status: 503 });
+  return verifyContentVersionAt(config.siteOrigin, contentVersion, attempts);
 }

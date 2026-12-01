@@ -1,5 +1,5 @@
 import { createSupabaseProvider } from "../../src/cms/providers/supabase.mjs";
-import { getExactDeployment } from "../../api/_lib/vercel.js";
+import { getExactDeployment, verifyDeploymentContentVersion } from "../../api/_lib/vercel.js";
 import { handleError, json, productionCmsUnavailable, requireAdmin } from "../../api/_lib/http.js";
 
 export default { async fetch(request) {
@@ -16,8 +16,14 @@ export default { async fetch(request) {
       if (deployment.id !== job.deployment_id) throw Object.assign(new Error("Deployment correlation failed."), { status: 409 });
       const state = deployment.readyState || deployment.state;
       if (state === "READY" && job.state !== "verified") {
-        job = await provider.updatePublishJob(job.id, { state: "verified", updated_at: new Date().toISOString() });
-        await provider.updatePublicationVersion(job.publication_version_id, { state: "verified" });
+        if (await verifyDeploymentContentVersion(deployment.url, job.content_version)) {
+          job = await provider.updatePublishJob(job.id, { state: "verified", updated_at: new Date().toISOString() });
+          await provider.updatePublicationVersion(job.publication_version_id, { state: "verified" });
+        } else {
+          const error = "Candidate build does not contain its exact publication version. Nothing was promoted.";
+          job = await provider.updatePublishJob(job.id, { state: "failed", error, updated_at: new Date().toISOString() });
+          await provider.updatePublicationVersion(job.publication_version_id, { state: "failed", error });
+        }
       } else if (["ERROR","CANCELED"].includes(state)) {
         const error = deployment.errorMessage || state;
         job = await provider.updatePublishJob(job.id, { state: "failed", error, updated_at: new Date().toISOString() });

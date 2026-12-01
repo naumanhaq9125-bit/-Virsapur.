@@ -49,7 +49,12 @@ const leakedTitles = draftOnlyTitles.filter(title => textBundle.includes(title))
 leakedTitles.length ? fail("Draft title leak scan", leakedTitles.join(" | ")) : pass("Draft title leak scan", `${draftTitles.length} non-public titles tested.`);
 const outputSecretMarkers = ["SUPABASE_SECRET_KEY","VERCEL_API_TOKEN","sb_secret_","service_role","cms_records","__Host-virsapur_access"].filter(marker => textBundle.includes(marker));
 outputSecretMarkers.length ? fail("Public output secret scan", outputSecretMarkers.join(", ")) : pass("Public output secret scan");
-if (textBundle.includes('name="virsapur-content-version"')) fail("Default release marker absent", "A staged CMS content-version marker appeared in the default public build."); else pass("Default release marker absent");
+const expectedReleaseMarker = process.env.CMS_CONTENT_VERSION ? `<meta name="virsapur-content-version" content="${process.env.CMS_CONTENT_VERSION}">` : "";
+if (expectedReleaseMarker) {
+  if (textBundle.includes(expectedReleaseMarker)) pass("Staged release marker present");
+  else fail("Staged release marker present", "The candidate build is missing its exact content version.");
+} else if (textBundle.includes('name="virsapur-content-version"')) fail("Default release marker absent", "A staged CMS content-version marker appeared in the default public build.");
+else pass("Default release marker absent");
 if (/DEMO ONLY|VIRSAPUR DEV SANDBOX|"demo"\s*:\s*true/i.test(textBundle)) fail("Demo exclusion", "A demo-only marker was found in production output."); else pass("Demo exclusion");
 
 const vercelConfig = JSON.parse(await readFile(join(root, "vercel.json"), "utf8"));

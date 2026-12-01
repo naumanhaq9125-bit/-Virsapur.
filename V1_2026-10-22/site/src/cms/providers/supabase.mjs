@@ -175,7 +175,8 @@ export function createSupabaseProvider(options = {}) {
     },
     async promotePublication(versionId, actorId) {
       const result = await rpc("promote_cms_publication", { p_version_id: versionId, p_actor_id: actorId });
-      await audit("publication.promoted", actorId, { versionId });
+      try { await audit("publication.promoted", actorId, { versionId }); }
+      catch (error) { console.error("Publication audit write failed after promotion", { versionId, message: error.message }); }
       return Array.isArray(result) ? result[0] : result;
     },
     async activity(limit = 100) {

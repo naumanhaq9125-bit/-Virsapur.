@@ -97,7 +97,24 @@
   async function pollPublishStatus(){
     if(!isProduction)return;const pill=document.querySelector("[data-publish-state]");
     const statusUrl=activePublishJobId?`/api/publish-status?jobId=${encodeURIComponent(activePublishJobId)}`:"/api/publish-status";
-    try{const result=await request(statusUrl);if(!result.job){pill.hidden=true;return;}activePublishJobId=result.job.id;pill.hidden=false;pill.textContent=result.readyToPromote?"Verified · click to promote live":`Deployment: ${result.job.state}`;pill.title=result.job.error||result.job.deployment_url||"Exact versioned publishing job";pill.style.cursor=result.readyToPromote?"pointer":"default";pill.onclick=result.readyToPromote?async()=>{if(!confirm("Promote this exact verified deployment to the public website?"))return;const promoted=await request("/api/publish-finalize",{method:"POST",body:JSON.stringify({jobId:result.job.id})});pill.textContent="Live";activePublishJobId=null;saveState.textContent=promoted.message;await load();}:null;}catch{pill.hidden=true;}
+    try{
+      const result=await request(statusUrl);
+      if(!result.job){pill.hidden=true;return;}
+      const job=result.job, uncertain=job.state==="promotion_uncertain";
+      activePublishJobId=job.id;
+      pill.hidden=false;
+      pill.textContent=result.readyToPromote?"Verified · click to promote live":uncertain?"Promotion uncertain · click to recheck":`Deployment: ${job.state}`;
+      pill.title=job.error||job.deployment_url||"Exact versioned publishing job";
+      pill.style.cursor=result.readyToPromote||uncertain?"pointer":"default";
+      pill.onclick=result.readyToPromote||uncertain?async()=>{
+        if(!confirm(uncertain?"Recheck the exact candidate and Production domain, and retry its promotion only if safe?":"Promote this exact verified deployment to the public website?"))return;
+        pill.onclick=null;pill.textContent=uncertain?"Checking promotion…":"Promoting…";
+        try{
+          const outcome=await request(uncertain?"/api/publish-reconcile":"/api/publish-finalize",{method:"POST",body:JSON.stringify({jobId:job.id,retry:uncertain})});
+          activePublishJobId=null;saveState.textContent=outcome.message;await load();
+        }catch(error){saveState.textContent="Publishing needs attention";alert(error.message);await pollPublishStatus();}
+      }:null;
+    }catch{pill.hidden=true;}
   }
   function setHeading(kicker, heading){ context.textContent=kicker; title.textContent=heading; }
 

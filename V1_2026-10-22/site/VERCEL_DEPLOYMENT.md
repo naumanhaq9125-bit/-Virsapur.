@@ -53,6 +53,10 @@ For Studio's **Publish** action, set `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `V
 
 In Production Admin, create the record and **Save** it as Draft or Review. Then choose **Publish** to build a candidate. Wait for the top status indicator to say **Verified**, review the candidate, and choose **Promote Live**. A new unsaved record cannot be published. Saving a working draft does not change the public site.
 
+The hosted build reads the candidate's publication ID from its Vercel deployment metadata. Keep `VERCEL_API_TOKEN` in the Production environment and enable **Automatically expose System Environment Variables** so `VERCEL_DEPLOYMENT_ID` is present during the build. Studio now checks the candidate's exact content-version marker before calling it Verified or offering promotion.
+
+If Studio says **Promotion uncertain**, use the status indicator's recheck action as an owner. It verifies the exact candidate and Production domain before retrying that deployment. If the candidate lacks its version marker and is not assigned to the Production domain, the recheck clears the failed job; publish the saved record again. If the unversioned candidate is assigned to Production, first restore a known-good deployment in Vercel, then recheck. Do not manually change `cms_publication_versions` or `cms_publish_jobs` states without confirming which deployment Production serves.
+
 ## Enable Stripe Checkout
 
 Set `PAYMENT_MODE=stripe`, `STRIPE_SECRET_KEY` to a Stripe test secret, and `STRIPE_WEBHOOK_SECRET` to the signing secret for the deployed endpoint. In Stripe, add a webhook endpoint at `https://<your-domain>/api/stripe/webhook` subscribed to `checkout.session.completed`, `checkout.session.expired`, and `checkout.session.async_payment_failed` (and `checkout.session.async_payment_succeeded` if delayed payment methods are enabled). Stripe sends events directly to the deployed endpoint; the local `stripe listen` command is only for local testing. Test checkout, payment success, expiration, webhook retry, admin approval, and declined/refund handling before switching to live keys.

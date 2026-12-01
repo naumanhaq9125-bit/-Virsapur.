@@ -25,6 +25,7 @@ const routes = [
   ["/api/preview", () => import("../backend/vercel-handlers/preview.js")],
   ["/api/publish", () => import("../backend/vercel-handlers/publish.js")],
   ["/api/publish-finalize", () => import("../backend/vercel-handlers/publish-finalize.js")],
+  ["/api/publish-reconcile", () => import("../backend/vercel-handlers/publish-reconcile.js")],
   ["/api/publish-status", () => import("../backend/vercel-handlers/publish-status.js")],
   ["/api/revisions", () => import("../backend/vercel-handlers/revisions.js")],
   ["/api/saved-articles", () => import("../backend/vercel-handlers/saved-articles.js")],
