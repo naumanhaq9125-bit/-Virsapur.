@@ -7,8 +7,9 @@ const [placeRecords,stories,events]=await Promise.all([readJson('../content/data
 const place=placeRecords.find(item=>item.status==='published'&&item.recordType==='place');
 const storySource=stories[0];
 const story={...storySource,id:'qa-hosted-story-contract',status:'published'};
-const event=events.find(item=>item.status==='published'&&item.scheduleType==='heritage-trip'&&item.registrationState==='open'&&Date.parse(item.end)>Date.now());
-assert.ok(place&&story&&event,'Published place, story and future official trip fixtures are required.');
+const eventSource=events.find(item=>item.status==='published'&&item.scheduleType==='heritage-trip'&&item.registrationState==='open');
+assert.ok(place&&story&&eventSource,'Published place, story and official trip fixtures are required.');
+const event={...eventSource,id:'qa-hosted-future-trip',start:new Date(Date.now()+7*86400000).toISOString(),end:new Date(Date.now()+9*86400000).toISOString()};
 
 const state={places:[],trips:[],saved:[],quotes:[],bookings:[]};
 const user={id:'qa-user-001',email:'qa@example.com',user_metadata:{full_name:'QA Traveler'}};
@@ -21,7 +22,7 @@ const fetcher=async(input,options={})=>{
     const recordFilter=url.searchParams.get('record_id')||'';
     const id=recordFilter.replace(/^eq\./,'');
     const included=recordFilter.startsWith('in.(')?recordFilter.slice(4,-1).split(','):null;
-    const rows=collection==='heritagePlaces'?placeRecords:collection==='stories'?[...stories,story]:collection==='events'?events:[];
+    const rows=collection==='heritagePlaces'?placeRecords:collection==='stories'?[...stories,story]:collection==='events'?[...events,event]:[];
     value=rows.filter(row=>(!recordFilter||(included?included.includes(row.id):row.id===id))&&row.status==='published').map(row=>({record_id:row.id,data:row}));
   }else if(path==='/rest/v1/member_places'){
     const id=url.searchParams.get('place_id')?.replace(/^eq\./,'');

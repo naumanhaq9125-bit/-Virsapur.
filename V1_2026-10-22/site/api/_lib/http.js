@@ -52,9 +52,14 @@ export async function requireAdmin(request, roles = ["owner", "editor"]) {
   const user = await supabaseAuth("/auth/v1/user", { token });
   const config = cmsConfig();
   const response = await fetch(`${config.supabaseUrl}/rest/v1/admin_profiles?select=user_id,role,display_name&user_id=eq.${encodeURIComponent(user.id)}&limit=1`, { headers: { apikey: config.supabaseSecretKey, authorization: `Bearer ${config.supabaseSecretKey}` } });
+  if (!response.ok) {
+    console.error("Virsapur Admin profile lookup failed", { status: response.status });
+    throw Object.assign(new Error("Admin access could not be verified. Check the server's Supabase configuration and table permissions."), { status: 502 });
+  }
   const profiles = await response.json();
+  if (!Array.isArray(profiles)) throw Object.assign(new Error("Admin profile lookup returned an invalid response."), { status: 502 });
   const profile = profiles[0];
-  if (!response.ok || !profile || !roles.includes(profile.role)) throw Object.assign(new Error("This account does not have Virsapur Admin access."), { status: 403 });
+  if (!profile || !roles.includes(profile.role)) throw Object.assign(new Error("This account does not have Virsapur Admin access."), { status: 403 });
   return { user, profile, token };
 }
 export function requireSameOrigin(request) {
