@@ -47,7 +47,7 @@ Do not copy the local `.env` file into Vercel. Never set local SQLite paths or p
 
 ## Publish a new Studio record
 
-Apply `backend/supabase/migrations/20261201152323_fix_published_candidate_status.sql` in the Supabase SQL Editor before using staged publishing. It gives a draft or review record a published status in its immutable candidate while keeping the editable source unchanged until promotion.
+Apply `backend/supabase/migrations/20261201152323_fix_published_candidate_status.sql`, followed by `backend/supabase/migrations/20261201162407_use_builtin_sha256_for_publication.sql`, in the Supabase SQL Editor before using staged publishing. The first gives a draft or review record a published status in its immutable candidate while keeping the editable source unchanged until promotion. The second uses PostgreSQL's built-in SHA-256 for the publication version, independent of where Supabase installed `pgcrypto`.
 
 For Studio's **Publish** action, set `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_PROJECT_NAME`, `VERCEL_GIT_REF`, and `SITE_ORIGIN` in the Production environment. Enable Vercel's **Automatically expose System Environment Variables** so its `VERCEL_GIT_REPO_ID` supplies the linked repository ID; alternatively set `VERCEL_GIT_REPOSITORY_ID` explicitly. Set `VERCEL_TEAM_ID` if the project belongs to a team. In Vercel **Project Settings → Environments → Production → Branch Tracking**, turn off **Auto-assign Custom Production Domains** before staged publishing. This also means later Git deployments need an explicit promotion.
 
