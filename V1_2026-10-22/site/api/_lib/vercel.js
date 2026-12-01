@@ -5,6 +5,11 @@ function configured(config) {
   const missing = ["vercelToken","vercelProjectId","vercelProjectName","vercelGitRepositoryId"].filter(key => !config[key]);
   if (missing.length) throw Object.assign(new Error(`Staged deployment is not configured: ${missing.join(", ")}.`), { status: 503 });
 }
+export function assertStagedDeploymentConfigured() {
+  const config = cmsConfig();
+  configured(config);
+  if (!config.siteOrigin) throw Object.assign(new Error("Staged deployment is not configured: SITE_ORIGIN."), { status: 503 });
+}
 async function vercelRequest(path, { method = "GET", body } = {}) {
   const config = cmsConfig();
   configured(config);

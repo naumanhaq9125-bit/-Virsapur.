@@ -16,10 +16,16 @@
   let localProductionStatus = null;
   let activePublishJobId = null;
   let previewPollGeneration = 0;
+  const unsavedRecordIds = new Set();
 
   const esc = value => String(value ?? "").replace(/[&<>\"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[char]);
   const slugify = value => String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
   const displayDateTime = value => {const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short"}):"Not saved yet";};
+  function restrictDirectPublishing(select,currentStatus){
+    if(!isProduction||currentStatus==="published"||!select)return;
+    const option=[...select.options].find(item=>item.value==="published");
+    if(option)option.disabled=true;
+  }
   const request = async (url, options = {}) => {
     const csrf=document.cookie.split(";").map(value=>value.trim()).find(value=>value.startsWith("__Host-virsapur_csrf="))?.split("=").slice(1).join("=");
     const response = await fetch(url, { ...options, headers: { "content-type":"application/json", ...(options.method&&options.method!=="GET"&&csrf?{"x-virsapur-csrf":decodeURIComponent(csrf)}:{}), ...(options.headers || {}) } });
@@ -49,6 +55,7 @@
       saveState.textContent="Local working content loaded";
     }
     data._hosted=isProduction;
+    unsavedRecordIds.clear();
     render();
   }
   function monitorPreviewBuild(){
@@ -76,7 +83,9 @@
   }
   async function publishRecord(collection,id,unpublish=false){
     if(!isProduction){alert("Live publishing is available only in Production Admin. Local Studio saves and rebuilds the development preview.");return false;}
-    if(!confirm(`${unpublish?"Unpublish":"Publish"} this record and start a production deployment?`))return false;
+    if(unsavedRecordIds.has(id)){alert("Save this record as a draft or review item before publishing it.");return false;}
+    if(panel.querySelector('form[data-local-dirty="true"]')){alert("Save your changes before publishing this record.");return false;}
+    if(!confirm(`Build a production candidate to ${unpublish?"unpublish":"publish"} this record? After verification, use Promote Live to finish.`))return false;
     saveState.textContent=unpublish?"Starting unpublish deployment…":"Validating and starting deployment…";
     try{const result=await request("/api/publish",{method:"POST",body:JSON.stringify({collection,id,unpublish})});activePublishJobId=result.job.id;saveState.textContent=result.message;await load();return true;}catch(error){saveState.textContent="Publishing needs attention";alert(error.message);return false;}
   }
@@ -88,7 +97,7 @@
   async function pollPublishStatus(){
     if(!isProduction)return;const pill=document.querySelector("[data-publish-state]");
     const statusUrl=activePublishJobId?`/api/publish-status?jobId=${encodeURIComponent(activePublishJobId)}`:"/api/publish-status";
-    try{const result=await request(statusUrl);if(!result.job){pill.hidden=true;return;}activePublishJobId=result.job.id;pill.hidden=false;pill.textContent=result.readyToPromote?"Verified · click to promote live":`Deployment: ${result.job.state}`;pill.title=result.job.error||result.job.deployment_url||"Exact versioned publishing job";pill.style.cursor=result.readyToPromote?"pointer":"default";pill.onclick=result.readyToPromote?async()=>{if(!confirm("Promote this exact verified deployment to the public website?"))return;const promoted=await request("/api/publish-finalize",{method:"POST",body:JSON.stringify({jobId:result.job.id})});pill.textContent="Live";activePublishJobId=null;saveState.textContent=promoted.message;}:null;}catch{pill.hidden=true;}
+    try{const result=await request(statusUrl);if(!result.job){pill.hidden=true;return;}activePublishJobId=result.job.id;pill.hidden=false;pill.textContent=result.readyToPromote?"Verified · click to promote live":`Deployment: ${result.job.state}`;pill.title=result.job.error||result.job.deployment_url||"Exact versioned publishing job";pill.style.cursor=result.readyToPromote?"pointer":"default";pill.onclick=result.readyToPromote?async()=>{if(!confirm("Promote this exact verified deployment to the public website?"))return;const promoted=await request("/api/publish-finalize",{method:"POST",body:JSON.stringify({jobId:result.job.id})});pill.textContent="Live";activePublishJobId=null;saveState.textContent=promoted.message;await load();}:null;}catch{pill.hidden=true;}
   }
   function setHeading(kicker, heading){ context.textContent=kicker; title.textContent=heading; }
 
@@ -158,6 +167,7 @@
   function fillForm(form,type,item){
     const image=item.featuredImage||item.image||{}; const fields={...item,imageSrc:image.src,imageAlt:image.alt,focalX:image.focalX??50,focalY:image.focalY??50,seoTitle:item.seo?.title||"",seoDescription:item.seo?.description||"",ctaLabel:item.cta?.label||"",audience:item.practical?.audience||"",format:item.practical?.format||"",duration:item.practical?.duration||"",availability:item.practical?.availability||"",dateStart:item.dates?.start||"",dateEnd:item.dates?.end||"",partners:(item.partners||[]).join("\n"),outcomes:(item.outcomes||[]).join("\n"),commerceMode:item.commerce?.mode||"registration",amount:item.commerce?.amount??"",seatPrice:item.commerce?.amount??"",scheduleType:item.scheduleType||"heritage-trip",transportation:item.officialTrip?.transportation||"",tripType:item.officialTrip?.tripType||"",budget:item.officialTrip?.budget??"",travelPace:item.officialTrip?.travelPace||"",travelerCount:item.officialTrip?.travelerCount??""};
     for(const [name,value] of Object.entries(fields)){const input=form.elements[name];if(input)input.value=typeof value==="string"||typeof value==="number"?value:"";}
+    restrictDirectPublishing(form.elements.status,item.status);
     if(type==="events"){form.elements.start.value=String(item.start||"").slice(0,16);form.elements.end.value=String(item.end||"").slice(0,16);form.elements.registrationState.value=item.registrationState||"draft";form.elements.scheduleType.value=item.scheduleType||"heritage-trip";const cover=form.elements.tripCoverImage;if(cover){const src=typeof item.image==="string"?item.image:item.image?.src||"";const current=(data.media||[]).find(media=>media.id===item.image?.mediaId||media.src===src);const generic=!src||/(?:^|\/)hero-badshahi(?:-\d+)?\.(?:jpg|jpeg|webp|png)$/i.test(src);cover.value=current?.id||(!generic?"__keep":"");}const optional=form.querySelector(".trip-optional-details");if(optional&&[item.officialTrip?.transportation,item.officialTrip?.tripType,item.officialTrip?.travelPace,item.officialTrip?.budget,item.officialTrip?.travelerCount].some(value=>value!==null&&value!==undefined&&value!==""))optional.open=true;}
     renderBlockEditor(form,item.body);
     if(window.VirsapurLocalEditor)window.VirsapurLocalEditor.metadata(form,type,item,data);
@@ -225,16 +235,16 @@
       form.querySelector("[data-record-history]").hidden=true;
       form.elements.title.closest("label").childNodes[0].textContent="Trip name";
       form.elements.summary.closest("label").childNodes[0].textContent="Short public description";
-      form.elements.status.closest("label").childNodes[0].textContent="Publication status";
+      form.elements.status.closest("label").childNodes[0].textContent=isProduction?"Working status":"Publication status";
       form.querySelector('[type="submit"]').textContent="Save trip";
       form.querySelector("[data-duplicate]").hidden=true;form.querySelector("[data-record-preview]").hidden=true;
       form.querySelector("[data-archive]").textContent="Archive trip";
       if(creating)form.querySelector("[data-archive]").hidden=true;
-      const note=document.createElement("p");note.className="notice official-trip-save-note";note.textContent=isProduction?"Save your changes first. When the trip is ready, use Publish to show it to visitors.":"Save keeps the trip in Preview. Publish to Local Production makes it public; open seat reservations are saved in the booking database.";form.querySelector(".form-actions").before(note);
+      const note=document.createElement("p");note.className="notice official-trip-save-note";note.textContent=isProduction?"Save as Draft or Review first. Publish builds a candidate; when it is verified, choose Promote Live to show the trip to visitors.":"Save keeps the trip in Preview. Publish to Local Production makes it public; open seat reservations are saved in the booking database.";form.querySelector(".form-actions").before(note);
       if(!isProduction){const publishButton=document.createElement("button");publishButton.type="button";publishButton.className="primary";publishButton.textContent="Publish to Local Production";publishButton.addEventListener("click",async()=>{const validation=form.querySelector("[data-validation]");publishButton.disabled=true;try{const updated={...collectForm(form,"events",current),status:"published"};const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){selected=updated.id;if(await publishLocalProduction()){tripFeedback=`Local Production published successfully at ${displayDateTime(localProductionStatus?.publishedAt)}.`;officialTripsView();}}}catch(error){validation.textContent=error.message;}finally{publishButton.disabled=false;}});form.querySelector(".form-actions").append(publishButton);}
       editor.append(fragment);
-      form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");try{const updated=collectForm(form,"events",current);const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){const saved=data.events.find(item=>item.id===updated.id);selected=updated.id;tripFeedback=`Trip saved successfully at ${displayDateTime(saved?.updatedAt)}. Preview is rebuilding in the background; Local Production is unchanged.`;officialTripsView();panel.querySelector(`[data-trip-edit="${CSS.escape(updated.id)}"]`)?.focus();}}catch(error){validation.textContent=error.message;}});
-      if(!isProduction){form.querySelector("[data-publish]").hidden=true;form.querySelector("[data-unpublish]").hidden=true;}if(isProduction){form.querySelector("[data-publish]").hidden=session?.role!=="owner"||current.status==="published";form.querySelector("[data-unpublish]").hidden=session?.role!=="owner"||current.status!=="published";form.querySelector("[data-publish]").addEventListener("click",()=>publishRecord("events",current.id,false));form.querySelector("[data-unpublish]").addEventListener("click",()=>publishRecord("events",current.id,true));}
+      form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");try{const updated=collectForm(form,"events",current);const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){const saved=data.events.find(item=>item.id===updated.id);selected=updated.id;tripFeedback=isProduction?`Trip saved at ${displayDateTime(saved?.updatedAt)}. The public site is unchanged. Use Publish to build a candidate.`:`Trip saved successfully at ${displayDateTime(saved?.updatedAt)}. Preview is rebuilding in the background; Local Production is unchanged.`;officialTripsView();panel.querySelector(`[data-trip-edit="${CSS.escape(updated.id)}"]`)?.focus();}}catch(error){validation.textContent=error.message;}});
+      if(!isProduction){form.querySelector("[data-publish]").hidden=true;form.querySelector("[data-unpublish]").hidden=true;}if(isProduction){form.querySelector("[data-publish]").hidden=session?.role!=="owner"||creating;form.querySelector("[data-publish]").textContent=current.status==="published"?"Publish changes":"Publish trip";form.querySelector("[data-unpublish]").hidden=session?.role!=="owner"||current.status!=="published";form.querySelector("[data-publish]").addEventListener("click",()=>publishRecord("events",current.id,false));form.querySelector("[data-unpublish]").addEventListener("click",()=>publishRecord("events",current.id,true));}
       form.querySelector("[data-archive]").addEventListener("click",async()=>{if(creating)return;const next=items.map(item=>item.id===current.id?{...item,status:"archived",updatedAt:new Date().toISOString()}:item);if(await save("events",next)){selected=current.id;officialTripsView();}});
       if(isProduction)loadRecordHistory(form.querySelector("[data-record-history]"),"events",current);
     }else editor.innerHTML='<div class="official-trip-empty"><h3>Manage official trips here</h3><p>Create a trip to add its public dates, itinerary and travel details.</p><button class="primary" type="button" data-trip-create-empty>Create official trip</button></div>';
@@ -247,7 +257,7 @@
   function recordsView(type){
     if(type==="events")return officialTripsView();
     const labels={stories:["Stories","Archive records"],projects:["Projects","Project case studies"],programmes:["Programmes","Experiences and programmes"],events:["Official Trip Schedule / What’s On","Official heritage trips and public schedule entries"]};setHeading(...labels[type]);
-    if(selected==="new"){const fresh=recordDefaults(type);data[type]=[fresh,...data[type]];selected=fresh.id;}
+    if(selected==="new"){const fresh=recordDefaults(type);data[type]=[fresh,...data[type]];selected=fresh.id;unsavedRecordIds.add(fresh.id);}
     const items=data[type]; if(!selected)selected=items[0]?.id; const current=items.find(i=>i.id===selected)||items[0];
     const singular={stories:"story",projects:"project",programmes:"programme",events:"official trip"}[type];
     panel.innerHTML=`<div class="toolbar"><button class="primary" data-new>Create ${singular}</button><span>${items.length} records · ${isProduction?"Working content · saving does not publish":"Local Production includes published records only"}</span></div><div class="record-layout"><aside data-local-list></aside><div data-editor></div></div>`;
@@ -256,11 +266,11 @@
     panel.querySelectorAll("[data-select]").forEach(button=>button.addEventListener("click",()=>{selected=button.dataset.select;recordsView(type);}));
     if(!current){panel.querySelector("[data-editor]").innerHTML='<p class="empty">Create the first record.</p>';return;}
     const fragment=editorTemplate.content.cloneNode(true);const form=fragment.querySelector("form");addSpecificFields(form,type,current);fillForm(form,type,current);panel.querySelector("[data-editor]").append(fragment);
-    form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");try{const updated=collectForm(form,type,current);const index=items.findIndex(i=>i.id===current.id);const next=[...items];next[index]=updated;if(await save(type,next)){selected=updated.id;recordsView(type);}}catch(error){validation.textContent=error.message;}});
+    form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");try{const updated=collectForm(form,type,current);const index=items.findIndex(i=>i.id===current.id);const next=[...items];next[index]=updated;if(await save(type,next)){unsavedRecordIds.delete(current.id);selected=updated.id;recordsView(type);}}catch(error){validation.textContent=error.message;}});
     if(isProduction){let autosaveTimer;form.addEventListener("input",()=>{clearTimeout(autosaveTimer);saveState.textContent="Unsaved draft changes";autosaveTimer=setTimeout(async()=>{try{const updated=collectForm(form,type,current);if(current.status!=="published"&&updated.status==="published"){saveState.textContent="Use Publish to move a draft live";return;}const index=items.findIndex(item=>item.id===current.id);const next=[...items];next[index]=updated;await request("/api/content",{method:"PUT",body:JSON.stringify({name:type,value:next})});data[type]=next;saveState.textContent="Draft autosaved · public site unchanged";}catch(error){saveState.textContent=`Autosave blocked: ${error.message}`;}},2500);});}
     form.querySelector("[data-duplicate]").addEventListener("click",async()=>{if(!window.VirsapurLocalEditor.canLeave(panel))return;const copy=structuredClone(current);copy.id=`${copy.type}-${Date.now()}`;copy.title=`${copy.title} — copy`;copy.slug=isProduction?`${copy.slug}-copy`:`${copy.slug}-copy-${Date.now()}`;copy.status="draft";if(!isProduction)copy.previousSlugs=[];if(await save(type,[copy,...items])){selected=copy.id;recordsView(type);}});
     form.querySelector("[data-archive]").addEventListener("click",async()=>{const next=items.map(i=>i.id===current.id?{...i,status:"archived"}:i);if(await save(type,next))recordsView(type);});
-    form.querySelector("[data-publish]").hidden=!isProduction||session?.role!=="owner"||current.status==="published";form.querySelector("[data-publish]").addEventListener("click",()=>publishRecord(type,current.id,false));
+    form.querySelector("[data-publish]").hidden=!isProduction||session?.role!=="owner"||unsavedRecordIds.has(current.id);form.querySelector("[data-publish]").textContent=current.status==="published"?"Publish changes":"Publish";form.querySelector("[data-publish]").addEventListener("click",()=>publishRecord(type,current.id,false));
     form.querySelector("[data-unpublish]").hidden=!isProduction||session?.role!=="owner"||current.status!=="published";form.querySelector("[data-unpublish]").addEventListener("click",()=>publishRecord(type,current.id,true));
     if(isProduction)loadRecordHistory(form.querySelector("[data-record-history]"),type,current);
   }

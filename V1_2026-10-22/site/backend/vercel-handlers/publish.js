@@ -1,6 +1,6 @@
 import { createSupabaseProvider } from "../../src/cms/providers/supabase.mjs";
 import { enforceRateLimit, handleError, json, productionCmsUnavailable, requireAdmin, requireMutationProtection } from "../../api/_lib/http.js";
-import { createStagedDeployment } from "../../api/_lib/vercel.js";
+import { assertStagedDeploymentConfigured, createStagedDeployment } from "../../api/_lib/vercel.js";
 
 export default { async fetch(request) {
   const unavailable = productionCmsUnavailable(); if (unavailable) return unavailable;
@@ -11,6 +11,7 @@ export default { async fetch(request) {
     const session = await requireAdmin(request, ["owner"]);
     const { contentKind = "record", collection, id, unpublish = false } = await request.json();
     if (!id || !["record","singleton"].includes(contentKind)) return json({ ok: false, error: "A valid content target is required." }, 422);
+    assertStagedDeploymentConfigured();
     const provider = createSupabaseProvider();
     const publication = await provider.stagePublication({ contentKind, collection: collection || "singletons", id, actorId: session.user.id, unpublish });
     const job = await provider.publishJobForVersion(publication.id);

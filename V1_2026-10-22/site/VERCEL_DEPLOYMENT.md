@@ -45,11 +45,19 @@ Do not copy the local `.env` file into Vercel. Never set local SQLite paths or p
 5. Deploy a Preview and test signup, email confirmation (if enabled), login/logout, profile edits, wishlist, visited places, saved articles, custom itineraries, Admin request decisions, and trip schedule edits using test accounts.
 6. Enable `CUSTOM_TOUR_QUOTES_ENABLED=true` after verifying the quote migration and Admin inbox. Enable `TRIP_BOOKINGS_ENABLED=true` only after verifying seat availability and approval flows. The database transaction rejects over-capacity reservations and counts pending/confirmed seats.
 
+## Publish a new Studio record
+
+Apply `backend/supabase/migrations/20261201152323_fix_published_candidate_status.sql` in the Supabase SQL Editor before using staged publishing. It gives a draft or review record a published status in its immutable candidate while keeping the editable source unchanged until promotion.
+
+For Studio's **Publish** action, set `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_PROJECT_NAME`, `VERCEL_GIT_REPOSITORY_ID`, `VERCEL_GIT_REF`, and `SITE_ORIGIN` in the Production environment. Set `VERCEL_TEAM_ID` if the project belongs to a team. In Vercel **Project Settings → Environments → Production → Branch Tracking**, turn off **Auto-assign Custom Production Domains** before staged publishing. This also means later Git deployments need an explicit promotion.
+
+In Production Admin, create the record and **Save** it as Draft or Review. Then choose **Publish** to build a candidate. Wait for the top status indicator to say **Verified**, review the candidate, and choose **Promote Live**. A new unsaved record cannot be published. Saving a working draft does not change the public site.
+
 ## Enable Stripe Checkout
 
 Set `PAYMENT_MODE=stripe`, `STRIPE_SECRET_KEY` to a Stripe test secret, and `STRIPE_WEBHOOK_SECRET` to the signing secret for the deployed endpoint. In Stripe, add a webhook endpoint at `https://<your-domain>/api/stripe/webhook` subscribed to `checkout.session.completed`, `checkout.session.expired`, and `checkout.session.async_payment_failed` (and `checkout.session.async_payment_succeeded` if delayed payment methods are enabled). Stripe sends events directly to the deployed endpoint; the local `stripe listen` command is only for local testing. Test checkout, payment success, expiration, webhook retry, admin approval, and declined/refund handling before switching to live keys.
 
-Optional confirmation email requires `SMTP_SERVICE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`. Refunds for paid reservations must be performed in Stripe before an Admin changes the booking status.
+Optional local confirmation email requires `SMTP_SERVICE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`. Hosted paid bookings are confirmed after a verified Stripe webhook. Their status cannot be changed in Studio; handle refunds and any reconciliation separately in Stripe and the booking database.
 
 ## Build verification
 
