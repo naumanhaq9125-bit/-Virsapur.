@@ -14,9 +14,17 @@ for(const file of htmlFiles){
   if(!title)errors.push(`${route}: missing title`);if(!admin&&!redirect&&!description)errors.push(`${route}: missing description`);if(!robots)errors.push(`${route}: missing robots`);if(!redirect&&h1!==1)errors.push(`${route}: expected one H1, found ${h1}`);if(!admin&&!redirect&&!/<link rel="canonical"/.test(html))errors.push(`${route}: missing canonical`);if(!admin&&!redirect&&!/application\/ld\+json/.test(html))errors.push(`${route}: missing structured data`);
   if(admin&&!robots?.startsWith("noindex"))errors.push(`${route}: Admin route must be noindex`);if(mode==="production"&&!admin&&!redirect&&robots?.startsWith("noindex")&&route!=="/404"&&route!=="/404-file")errors.push(`${route}: production page is noindex`);if(mode!=="production"&&!robots?.startsWith("noindex"))errors.push(`${route}: development page must be noindex`);
   if(title&&!redirect&&route!=="/404-file"){if(titles.has(title))warnings.push(`${route}: title duplicates ${titles.get(title)}`);else titles.set(title,route);}
-  for(const match of html.matchAll(/(?:href|src)="([^"]+)"/g)){const ref=match[1];if(/^(?:https?:|mailto:|tel:|#|data:)/.test(ref))continue;const clean=ref.split(/[?#]/)[0];if(!clean)continue;const target=resolve(dirname(file),clean);if(!target.startsWith(resolve(output)))errors.push(`${route}: reference escapes output: ${ref}`);else try{await stat(target);}catch{errors.push(`${route}: broken reference ${ref}`);}}
+  for(const match of html.matchAll(/(?:href|src)="([^"]+)"/g)){const ref=match[1];if(/^(?:https?:|mailto:|tel:|#|data:)/.test(ref))continue;const clean=ref.split(/[?#]/)[0];if(!clean)continue;const target=clean.startsWith('/')?resolve(output,`.${clean}`):resolve(dirname(file),clean);const outputPath=resolve(output);if(target!==outputPath&&!target.startsWith(outputPath+sep))errors.push(`${route}: reference escapes output: ${ref}`);else try{await stat(target);}catch{errors.push(`${route}: broken reference ${ref}`);}}
   for(const image of html.matchAll(/<img\b[^>]*>/g)){if(!/\bwidth="\d+"/.test(image[0])||!/\bheight="\d+"/.test(image[0]))errors.push(`${route}: image lacks dimensions`);if(!/\balt="[^"]*"/.test(image[0]))errors.push(`${route}: image lacks alt`);}
   const map=/data-heritage-map/.test(html);if(map!==(route==="/"||route==="/heritage-map"))errors.push(`${route}: map loading scope changed`);
+}
+if(mode==="production"&&files.includes(join(output,"admin","index.html"))){
+  for(const [page,route,assets] of [["admin/index.html","/admin",["admin.css","admin.js"]],["admin/login/index.html","/admin/login",["admin.css","login.js"]]]){
+    const html=await readFile(join(output,page),"utf8");
+    for(const asset of assets){const ref=html.match(new RegExp(`(?:href|src)="([^\"]*${asset.replace('.', '\\.')}[^\"]*)"`))?.[1];if(!ref||new URL(ref,`https://virsapur.invalid${route}`).pathname!==`/admin/${asset}`)errors.push(`${route}: ${asset} must resolve under /admin/ with clean URLs`);}
+  }
+  const adminJs=await readFile(join(output,"admin","admin.js"),"utf8");
+  if(!adminJs.includes('isProduction ? `/admin/${file}` : file'))errors.push('/admin: dynamic editor scripts must load from /admin/');
 }
 const home=await readFile(join(output,"index.html"),"utf8");
 if(!/<nav id="navigation"[\s\S]*?>[\s\S]*?>Home<\/a>/.test(home))errors.push("/: Home is missing from main navigation");
