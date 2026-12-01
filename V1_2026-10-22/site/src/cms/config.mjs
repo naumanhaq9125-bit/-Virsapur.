@@ -13,7 +13,7 @@ export function cmsConfig(env = process.env) {
     vercelProjectId: env.VERCEL_PROJECT_ID || "",
     vercelProjectName: env.VERCEL_PROJECT_NAME || "",
     vercelTeamId: env.VERCEL_TEAM_ID || "",
-    vercelGitRepositoryId: env.VERCEL_GIT_REPOSITORY_ID || "",
+    vercelGitRepositoryId: env.VERCEL_GIT_REPOSITORY_ID || env.VERCEL_GIT_REPO_ID || "",
     vercelGitProvider: env.VERCEL_GIT_PROVIDER || "github",
     vercelGitRef: env.VERCEL_GIT_REF || "main",
     siteOrigin: clean(env.SITE_ORIGIN)
