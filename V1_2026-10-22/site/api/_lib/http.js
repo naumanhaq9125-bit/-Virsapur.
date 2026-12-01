@@ -1,7 +1,7 @@
 import { cmsConfig, assertProductionConfig, isProductionCmsEnabled } from "../../src/cms/config.mjs";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-export const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", ...headers } });
+export const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", ...headers } });
 export const noContent = (headers = {}) => new Response(null, { status: 204, headers: { "cache-control": "no-store", ...headers } });
 export const methodNotAllowed = allowed => json({ ok: false, error: "Method not allowed." }, 405, { Allow: allowed.join(", ") });
 export const productionCmsUnavailable = () => isProductionCmsEnabled() ? null : new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
