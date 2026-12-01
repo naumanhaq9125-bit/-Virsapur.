@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { createServer } from 'node:net';
@@ -11,6 +11,14 @@ const root=resolve(decodeURIComponent(new URL('..',import.meta.url).pathname).re
 const runtimeRoot=mkdtempSync(join(tmpdir(),'virsapur-member-flow-'));
 const knownTestPrefix=join(tmpdir(),'virsapur-member-flow-');
 assert(runtimeRoot.startsWith(knownTestPrefix), 'Test data must remain in its isolated temporary folder.');
+const contentRoot=join(runtimeRoot,'content-data');
+cpSync(join(root,'content','data'),contentRoot,{recursive:true});
+const eventsPath=join(contentRoot,'events.json');
+const eventFixtures=JSON.parse(readFileSync(eventsPath,'utf8'));
+const sourceTrip=eventFixtures.find(item=>item.status==='published'&&item.scheduleType==='heritage-trip'&&item.registrationState==='open'&&Number(item.capacity)>=10);
+assert(sourceTrip,'Test fixtures need an official trip shape with at least ten seats.');
+eventFixtures.push({...sourceTrip,id:'qa-local-future-trip',slug:'qa-local-future-trip',start:new Date(Date.now()+7*86400000).toISOString(),end:new Date(Date.now()+9*86400000).toISOString()});
+writeFileSync(eventsPath,JSON.stringify(eventFixtures));
 const closeServer=server=>new Promise(resolveClose=>server.close(resolveClose));
 const portServer=createServer();
 await new Promise((resolveListen,reject)=>{portServer.once('error',reject);portServer.listen(0,'127.0.0.1',resolveListen);});
@@ -21,7 +29,7 @@ let child,logs='',checks=0;
 const pass=()=>checks++;
 
 async function startServer(){
-  child=spawn(process.execPath,['studio/server.mjs'],{cwd:root,env:{...process.env,STUDIO_PORT:String(port),STUDIO_DATA_DIR:runtimeRoot,SMTP_USER:'',SMTP_PASS:''},stdio:['ignore','pipe','pipe']});
+  child=spawn(process.execPath,['studio/server.mjs'],{cwd:root,env:{...process.env,STUDIO_PORT:String(port),STUDIO_DATA_DIR:runtimeRoot,STUDIO_CONTENT_DIR:contentRoot,SMTP_USER:'',SMTP_PASS:''},stdio:['ignore','pipe','pipe']});
   child.stdout.on('data',chunk=>{logs+=chunk.toString();});
   child.stderr.on('data',chunk=>{logs+=chunk.toString();});
   const started=Date.now();

@@ -20,7 +20,7 @@ try { process.loadEnvFile(join(root,".env")); } catch(error) { if(error.code!=="
 const studioRoot = join(root, "studio");
 const previewRoot = join(root, "dist-demo");
 const productionRoot = join(root, "dist-production");
-const contentRoot = join(root, "content", "data");
+const contentRoot = resolve(process.env.STUDIO_CONTENT_DIR || join(root, "content", "data"));
 const runtimeRoot = resolve(process.env.STUDIO_DATA_DIR || join(root, "studio-data"));
 await mkdir(runtimeRoot,{recursive:true});
 const revisionsRoot = join(runtimeRoot, "revisions");
