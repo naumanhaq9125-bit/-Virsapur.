@@ -68,7 +68,11 @@ export function createSupabaseProvider(options = {}) {
         if (row.data && CONTENT_SINGLETONS.includes(key)) result[key] = row.data;
       }
       for (const row of records) {
-        if (row.data && CONTENT_COLLECTIONS.includes(row.collection)) result[row.collection].push(row.data);
+        if (row.data && CONTENT_COLLECTIONS.includes(row.collection)) {
+          // The live snapshot is the publication decision. Older promotions can
+          // retain a draft status inside JSON even though the snapshot is live.
+          result[row.collection].push(publishedOnly ? { ...row.data, status: "published" } : row.data);
+        }
       }
       if (publishedOnly && publicationVersionId) {
         const candidates = await rest("cms_publication_versions", { query: { select: "*", id: `eq.${publicationVersionId}`, limit: "1" } });
@@ -79,7 +83,7 @@ export function createSupabaseProvider(options = {}) {
           else delete result[candidate.record_id];
         } else if (result[candidate.collection]) {
           result[candidate.collection] = result[candidate.collection].filter(item => item.id !== candidate.record_id);
-          if (candidate.candidate_data) result[candidate.collection].push(candidate.candidate_data);
+          if (candidate.candidate_data) result[candidate.collection].push(candidate.action === "publish" ? { ...candidate.candidate_data, status: "published" } : candidate.candidate_data);
         }
         const candidateText = JSON.stringify(candidate.candidate_data || {});
         const workingMedia = await restAll("cms_records", { select: "data", collection: "eq.media",order:"id.asc" });
@@ -175,9 +179,14 @@ export function createSupabaseProvider(options = {}) {
     },
     async promotePublication(versionId, actorId) {
       const result = await rpc("promote_cms_publication", { p_version_id: versionId, p_actor_id: actorId });
+      const publication = Array.isArray(result) ? result[0] : result;
+      if (!publication || publication.id !== versionId || publication.state !== "live") throw new Error("The CMS did not confirm this publication as live.");
+      const snapshots = await rest("cms_live_snapshots", { query: { select: "content_version", content_kind: `eq.${publication.content_kind}`, collection: `eq.${publication.collection}`, record_id: `eq.${publication.record_id}`, limit: "1" } });
+      if (publication.action === "publish" && snapshots[0]?.content_version !== publication.content_version) throw new Error("The published CMS snapshot does not match the promoted version.");
+      if (publication.action === "unpublish" && snapshots.length) throw new Error("The unpublished CMS snapshot is still live.");
       try { await audit("publication.promoted", actorId, { versionId }); }
       catch (error) { console.error("Publication audit write failed after promotion", { versionId, message: error.message }); }
-      return Array.isArray(result) ? result[0] : result;
+      return publication;
     },
     async activity(limit = 100) {
       return rest("cms_audit_log", { query: { select: "id,action,actor_id,detail,created_at", order: "created_at.desc", limit: String(limit) } });

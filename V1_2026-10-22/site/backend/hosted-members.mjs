@@ -30,7 +30,9 @@ async function livePlaceRows(cms,ids){
 async function liveTrip(cms,id){
   const rows=await cms.request('/rest/v1/cms_live_snapshots',{query:{select:'data',content_kind:'eq.record',collection:'eq.events',record_id:`eq.${id}`,limit:'1'}});
   const trip=rows[0]?.data;
-  if(!trip||trip.status!=='published'||trip.scheduleType!=='heritage-trip')throw error('This official trip is not available.',404);
+  // Membership in cms_live_snapshots is the publication decision. Legacy
+  // snapshots may still carry the working record's old draft JSON status.
+  if(!trip||trip.scheduleType!=='heritage-trip'||trip.demo)throw error('This official trip is not available.',404);
   if(!Number.isFinite(Date.parse(trip.start))||!Number.isFinite(Date.parse(trip.end))||Date.parse(trip.end)<=Date.parse(trip.start))throw error('This trip schedule is invalid.',409);
   if(!['open','closed','cancelled','draft'].includes(trip.registrationState))throw error('This trip registration setting is invalid.',409);
   if(trip.capacity!=null&&(!Number.isInteger(Number(trip.capacity))||Number(trip.capacity)<1||Number(trip.capacity)>100000))throw error('This trip capacity is invalid.',409);

@@ -226,7 +226,7 @@
       panel.querySelectorAll(".official-trip-row").forEach((row,index)=>{
         const item=items[index],live=liveById.get(item.id),note=document.createElement("small");
         note.className="official-trip-publication-note";
-        note.textContent=live?(live.status!=="published"?`Live CMS snapshot has ${live.status||"no"} status; publish this trip again`:live.demo?"Live CMS snapshot is marked demo; public build excludes it":isCurrentOrUpcoming(live)?"Live CMS snapshot · scheduled":"Live CMS snapshot · past schedule"):(item.status==="published"?"Working status says published; no live CMS snapshot":"Not published to the public CMS");
+        note.textContent=live?(live.demo?"Live CMS snapshot is marked demo; public build excludes it":live.status!=="published"?`Live CMS snapshot · legacy ${live.status||"missing"} status · rebuilt as published`:isCurrentOrUpcoming(live)?"Live CMS snapshot · scheduled":"Live CMS snapshot · past schedule"):(item.status==="published"?"Working status says published; no live CMS snapshot":"Not published to the public CMS");
         row.querySelector("div")?.append(note);
       });
     }
