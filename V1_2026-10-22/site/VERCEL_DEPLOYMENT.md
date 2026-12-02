@@ -65,7 +65,11 @@ If Studio says **Promotion uncertain**, use the status indicator's recheck actio
 
 ## Enable Stripe Checkout
 
+After migration 006, apply `backend/supabase/migrations/20261202210000_repair_live_trip_reservations.sql` in the Supabase SQL Editor. It makes the atomic reservation function accept a trip already present in `cms_live_snapshots` even when an older snapshot's JSON still says `draft`; it retains the registration, date, seat-capacity, and payment-hold checks. A public trip with open seats can otherwise appear on What’s On while Request to book fails.
+
 Set `PAYMENT_MODE=stripe`, `STRIPE_SECRET_KEY` to a Stripe test secret, and `STRIPE_WEBHOOK_SECRET` to the signing secret for the deployed endpoint. In Stripe, add a webhook endpoint at `https://<your-domain>/api/stripe/webhook` subscribed to `checkout.session.completed`, `checkout.session.expired`, and `checkout.session.async_payment_failed` (and `checkout.session.async_payment_succeeded` if delayed payment methods are enabled). Stripe sends events directly to the deployed endpoint; the local `stripe listen` command is only for local testing. Test checkout, payment success, expiration, webhook retry, admin approval, and declined/refund handling before switching to live keys.
+
+The trip availability API returns `paymentRequired:false` until `PAYMENT_MODE=stripe` is set for **Production** and a new Production deployment is created; the Pay & book button remains hidden until that mode, both Stripe secrets, and a valid PKR seat price are present. A 403 from the separate `/api/publish-status` Admin poll does not diagnose a `/api/trip-bookings` failure.
 
 Optional local confirmation email requires `SMTP_SERVICE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`. Hosted paid bookings are confirmed after a verified Stripe webhook. Their status cannot be changed in Studio; handle refunds and any reconciliation separately in Stripe and the booking database.
 

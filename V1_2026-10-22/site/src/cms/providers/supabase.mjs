@@ -28,7 +28,10 @@ export function createSupabaseProvider(options = {}) {
     });
     const text = await response.text();
     const result = text ? JSON.parse(text) : null;
-    if (!response.ok) throw new Error(result?.message || result?.error_description || result?.hint || `Supabase request failed (${response.status})`);
+    if (!response.ok) throw Object.assign(
+      new Error(result?.message || result?.error_description || result?.hint || `Supabase request failed (${response.status})`),
+      { upstreamStatus: response.status, code: typeof result?.code === "string" ? result.code : undefined }
+    );
     return includeResponseMeta ? {data:result,contentRange:response.headers.get("content-range"),status:response.status} : result;
   }
   const rest = (table, options = {}) => request(`/rest/v1/${table}`, options);

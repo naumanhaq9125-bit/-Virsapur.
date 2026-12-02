@@ -11,7 +11,7 @@ const eventSource=events.find(item=>item.status==='published'&&item.scheduleType
 assert.ok(place&&story&&eventSource,'Published place, story and official trip fixtures are required.');
 const event={...eventSource,id:'qa-hosted-future-trip',start:new Date(Date.now()+7*86400000).toISOString(),end:new Date(Date.now()+9*86400000).toISOString()};
 
-const state={places:[],trips:[],saved:[],quotes:[],bookings:[]};
+const state={places:[],trips:[],saved:[],quotes:[],bookings:[],bookingRpcError:null};
 const user={id:'qa-user-001',email:'qa@example.com',user_metadata:{full_name:'QA Traveler'}};
 const env={PRODUCTION_CMS_ENABLED:'true',CMS_DATA_MODE:'production',SUPABASE_URL:'https://supabase.example',SUPABASE_PUBLISHABLE_KEY:'qa-publishable',SUPABASE_SECRET_KEY:'qa-secret',TRIP_BOOKINGS_ENABLED:'true',PAYMENT_MODE:'disabled'};
 const fetcher=async(input,options={})=>{
@@ -46,6 +46,7 @@ const fetcher=async(input,options={})=>{
     else if(method==='POST'){state.quotes.push(body);value=[];}
   }else if(path==='/rest/v1/rpc/official_trip_seats_used')value=0;
   else if(path==='/rest/v1/rpc/create_official_trip_booking'){
+    if(state.bookingRpcError)return new Response(JSON.stringify(state.bookingRpcError),{status:404,headers:{'content-type':'application/json'}});
     const row={id:body.p_booking_id,trip_id:body.p_trip_id,trip_slug:body.p_trip_slug,trip_title:body.p_trip_title,user_id:body.p_user_id,full_name:body.p_full_name,email:body.p_email,phone:body.p_phone,seats:body.p_seats,status:body.p_status,payment_status:body.p_status==='pending_payment'?'checkout_pending':'not_required',created_at:new Date().toISOString()};state.bookings.push(row);value=[row];
   }else if(path==='/rest/v1/official_trip_bookings')value=state.bookings;
   else throw new Error(`Unexpected mock request: ${method} ${path}`);
@@ -78,6 +79,11 @@ await check('reject unknown saved article',handlers.savedArticles(request('/api/
 
 await check('trip seat availability',handlers.tripBooking(request(`/api/trip-bookings?tripId=${encodeURIComponent(event.id)}`)),(r,d)=>r.ok&&d.registrationState==='open'&&d.availableSeats!==0);checks++;
 const booking=await check('create pending seat request',handlers.tripBooking(request('/api/trip-bookings','POST',{tripId:event.id,fullName:user.user_metadata.full_name,email:user.email,phone:'',seats:1,bookingAction:'request'})),(r,d)=>r.status===201&&d.booking.status==='pending');checks++;
+state.bookingRpcError={code:'P0001',message:'Not enough seats remain for this reservation'};
+await check('atomic seat rejection is a booking conflict',handlers.tripBooking(request('/api/trip-bookings','POST',{tripId:event.id,seats:1,bookingAction:'request'})),(r,d)=>r.status===409&&/Not enough seats/.test(d.error));checks++;
+state.bookingRpcError={code:'PGRST202',message:'Could not find the function'};
+await check('missing booking migration gives a clear service error',handlers.tripBooking(request('/api/trip-bookings','POST',{tripId:event.id,seats:1,bookingAction:'request'})),(r,d)=>r.status===503&&/latest database migration/.test(d.error));checks++;
+state.bookingRpcError=null;
 await check('member booking history',handlers.memberBookings(request('/api/member/trip-bookings')),(r,d)=>r.ok&&d.items.some(item=>item.id===booking.booking.id&&item.status==='pending'));checks++;
 await check('reject unauthorized origin',handlers.places(new Request('https://virsapur.example/api/member/places',{method:'POST',headers:{origin:'https://attacker.example','content-type':'application/json'},body:JSON.stringify({placeId:place.id,listType:'wishlist'})})),r=>r.status===403);checks++;
 
