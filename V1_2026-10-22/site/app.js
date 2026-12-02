@@ -145,7 +145,7 @@
 
   const collection = document.querySelector("[data-collection]");
   if (collection) {
-    const records = [...collection.children];
+    const records = [...collection.children].filter(child => child.hasAttribute("data-record"));
     const search = document.querySelector("[data-collection-search]");
     const filters = [...document.querySelectorAll("[data-filter]")];
     const count = document.querySelector("[data-collection-count]");
