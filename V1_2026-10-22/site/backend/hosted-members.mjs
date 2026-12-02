@@ -75,7 +75,9 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         requireSameOrigin(request);
         const input=await readJson(request,120000),items=request.method==='POST'&&Array.isArray(input?.items)?input.items:[input];
         if(items.length>1200||items.some(item=>!item||!validId(item.placeId)||!['wishlist','visited'].includes(item.listType)))throw error('Choose a valid destination and list.',422);
-        const ids=[...new Set(items.map(item=>item.placeId))],places=await livePlaceRows(cms,ids),allowed=new Set(places.filter(row=>row.data?.status==='published'&&row.data?.recordType==='place').map(row=>row.record_id));
+        // Snapshot membership is the publication decision. Older promoted
+        // records may still carry their former draft status inside data.
+        const ids=[...new Set(items.map(item=>item.placeId))],places=await livePlaceRows(cms,ids),allowed=new Set(places.filter(row=>row.data?.recordType==='place'&&!row.data?.demo).map(row=>row.record_id));
         if(ids.some(id=>!allowed.has(id)))throw error('One or more selected destinations are no longer available.',404);
         if(request.method==='POST'&&items.length)await cms.request('/rest/v1/member_places',{method:'POST',query:{on_conflict:'user_id,place_id,list_type'},body:[...new Map(items.map(item=>[`${item.placeId}:${item.listType}`,{user_id:auth.user.id,place_id:item.placeId,list_type:item.listType}])).values()],headers:{Prefer:'resolution=ignore-duplicates,return=minimal'}});
         if(request.method==='DELETE')for(const item of items)await cms.request('/rest/v1/member_places',{method:'DELETE',query:{user_id:`eq.${auth.user.id}`,place_id:`eq.${item.placeId}`,list_type:`eq.${item.listType}`}});
@@ -100,7 +102,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         const input=await readJson(request),incoming=Array.isArray(input?.items)?input.items:[input?.trip||input];
         if(incoming.length>100)throw error('Too many trips in one request.',413);
         const existingRows=await cms.request('/rest/v1/member_trips',{query:{select:'trip_id,trip_data',user_id:`eq.${auth.user.id}`,limit:'500'}}),existing=new Map(existingRows.map(row=>[row.trip_id,row.trip_data]));
-        const allowedPlaces=new Set((await cms.request('/rest/v1/cms_live_snapshots',{query:{select:'record_id,data',content_kind:'eq.record',collection:'eq.heritagePlaces',limit:'2000'}})).filter(row=>row.data?.status==='published').map(row=>row.record_id));
+        const allowedPlaces=new Set((await cms.request('/rest/v1/cms_live_snapshots',{query:{select:'record_id,data',content_kind:'eq.record',collection:'eq.heritagePlaces',limit:'2000'}})).filter(row=>row.data?.recordType==='place'&&!row.data?.demo).map(row=>row.record_id));
         const cleaned=incoming.map(item=>cleanTrip(item,existing.get(item?.id),allowedPlaces));if(cleaned.some(item=>!item))throw error('A trip has missing or invalid details. Review the trip fields and destinations.',422);
         const rows=cleaned.map(trip=>({user_id:auth.user.id,trip_id:trip.id,trip_data:trip,created_at:trip.createdAt,updated_at:trip.updatedAt}));
         if(rows.length)await cms.request('/rest/v1/member_trips',{method:'POST',query:{on_conflict:'user_id,trip_id'},body:rows,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
@@ -124,7 +126,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         const today=new Date().toISOString().slice(0,10),destinations=Array.isArray(trip.destinations)?trip.destinations:[];
         if(!isValidDateOnly(trip.startDate)||!isValidDateOnly(trip.endDate)||trip.startDate<today||trip.endDate<trip.startDate)throw error('Choose future travel dates before submitting this itinerary.',422);
         if(!destinations.length||destinations.length>MAX_ITINERARY_PLACES||new Set(destinations.map(stop=>stop.id)).size!==destinations.length)throw error('Add 1 to 40 distinct destinations before submitting.',422);
-        const placeRows=await livePlaceRows(cms,destinations.map(stop=>stop.id)),eligible=new Map(placeRows.filter(row=>eligibleTourPlace(row.data)).map(row=>[row.record_id,row.data]));
+        const placeRows=await livePlaceRows(cms,destinations.map(stop=>stop.id)),eligible=new Map(placeRows.filter(row=>row.data&&!row.data.demo&&eligibleTourPlace({...row.data,status:'published'})).map(row=>[row.record_id,row.data]));
         if(destinations.some(stop=>!eligible.has(stop.id)||!Number.isInteger(Number(stop.day))||Number(stop.day)<1||Number(stop.day)>60))throw error('Your itinerary includes a destination that is no longer eligible.',422);
         const groupSize=Number(trip.travelerCount);if(!Number.isInteger(groupSize)||groupSize<1||groupSize>100)throw error('Traveler count must be between 1 and 100.',422);
         const profile=await profileFor(cms,auth.user),fullName=profile?.full_name||auth.user.user_metadata?.full_name||'',email=auth.user.email||'';
@@ -143,7 +145,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
       if(env.PRODUCTION_CMS_ENABLED!=='true')return available();
       if(!['GET','POST'].includes(request.method))return methodNotAllowed(['GET','POST']);
       try{const auth=await member(request),cms=provider(env,fetcher);if(request.method==='GET'){const rows=await cms.request('/rest/v1/saved_articles',{query:{select:'article_id,saved_at',user_id:`eq.${auth.user.id}`,order:'saved_at.desc,article_id.asc',limit:'2000'}});return json({ok:true,items:rows.map(row=>({articleId:row.article_id,savedAt:row.saved_at}))});}
-        requireSameOrigin(request);const input=await readJson(request,2048),id=input?.articleId;if(!validId(id))throw error('Choose a valid article.',422);const rows=await cms.request('/rest/v1/cms_live_snapshots',{query:{select:'record_id,data',content_kind:'eq.record',collection:'eq.stories',record_id:`eq.${id}`,limit:'1'}});if(!rows[0]||rows[0].data?.status!=='published')throw error('This article is no longer available to save.',404);
+        requireSameOrigin(request);const input=await readJson(request,2048),id=input?.articleId;if(!validId(id))throw error('Choose a valid article.',422);const rows=await cms.request('/rest/v1/cms_live_snapshots',{query:{select:'record_id,data',content_kind:'eq.record',collection:'eq.stories',record_id:`eq.${id}`,limit:'1'}});if(!rows[0]?.data||rows[0].data?.demo)throw error('This article is no longer available to save.',404);
         await cms.request('/rest/v1/saved_articles',{method:'POST',query:{on_conflict:'user_id,article_id'},body:{user_id:auth.user.id,article_id:id},headers:{Prefer:'resolution=ignore-duplicates,return=minimal'}});return json({ok:true,articleId:id},201);
       }catch(e){return responseError(e);}
     },

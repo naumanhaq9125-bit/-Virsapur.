@@ -7,6 +7,8 @@ const [placeRecords,stories,events]=await Promise.all([readJson('../content/data
 const place=placeRecords.find(item=>item.status==='published'&&item.recordType==='place');
 const storySource=stories[0];
 const story={...storySource,id:'qa-hosted-story-contract',status:'published'};
+const legacyPlace={...place,id:'qa-live-place-with-draft-json',status:'draft'};
+const legacyStory={...storySource,id:'qa-live-story-with-draft-json',status:'draft'};
 const eventSource=events.find(item=>item.status==='published'&&item.scheduleType==='heritage-trip'&&item.registrationState==='open');
 assert.ok(place&&story&&eventSource,'Published place, story and official trip fixtures are required.');
 const event={...eventSource,id:'qa-hosted-future-trip',start:new Date(Date.now()+7*86400000).toISOString(),end:new Date(Date.now()+9*86400000).toISOString()};
@@ -22,14 +24,15 @@ const fetcher=async(input,options={})=>{
     const recordFilter=url.searchParams.get('record_id')||'';
     const id=recordFilter.replace(/^eq\./,'');
     const included=recordFilter.startsWith('in.(')?recordFilter.slice(4,-1).split(','):null;
-    const rows=collection==='heritagePlaces'?placeRecords:collection==='stories'?[...stories,story]:collection==='events'?[...events,event]:[];
-    value=rows.filter(row=>(!recordFilter||(included?included.includes(row.id):row.id===id))&&row.status==='published').map(row=>({record_id:row.id,data:row}));
+    const rows=collection==='heritagePlaces'?[...placeRecords,legacyPlace]:collection==='stories'?[...stories,story,legacyStory]:collection==='events'?[...events,event]:[];
+    value=rows.filter(row=>(!recordFilter||(included?included.includes(row.id):row.id===id))&&(row.status==='published'||row.id===legacyPlace.id||row.id===legacyStory.id)).map(row=>({record_id:row.id,data:row}));
   }else if(path==='/rest/v1/member_places'){
     const id=url.searchParams.get('place_id')?.replace(/^eq\./,'');
     const kind=url.searchParams.get('list_type')?.replace(/^eq\./,'');
-    if(method==='GET')value=state.places.filter(row=>(!id||row.place_id===id)&&(!kind||row.list_type===kind));
-    else if(method==='POST'){for(const row of body||[])if(!state.places.some(item=>item.place_id===row.place_id&&item.list_type===row.list_type))state.places.push(row);value=[];}
-    else {state.places=state.places.filter(row=>row.place_id!==id||row.list_type!==kind);value=[];}
+    const userId=url.searchParams.get('user_id')?.replace(/^eq\./,'');
+    if(method==='GET')value=state.places.filter(row=>(!userId||row.user_id===userId)&&(!id||row.place_id===id)&&(!kind||row.list_type===kind));
+    else if(method==='POST'){for(const row of body||[])if(!state.places.some(item=>item.user_id===row.user_id&&item.place_id===row.place_id&&item.list_type===row.list_type))state.places.push(row);value=[];}
+    else {state.places=state.places.filter(row=>row.user_id!==userId||row.place_id!==id||row.list_type!==kind);value=[];}
   }else if(path==='/rest/v1/member_trips'){
     const id=url.searchParams.get('trip_id')?.replace(/^eq\./,'');
     if(method==='GET')value=state.trips.filter(row=>!id||row.trip_id===id);
@@ -60,19 +63,29 @@ let checks=0;
 await check('feature gate fails closed',createHostedMemberHandlers({env:{...env,PRODUCTION_CMS_ENABLED:'false'},fetcher}).places(request('/api/member/places')), (r)=>r.status===404);checks++;
 let places=await check('read empty member places',handlers.places(request('/api/member/places')),(r,d)=>r.ok&&d.wishlist.length===0&&d.visited.length===0);checks++;
 places=await check('save wishlist place',handlers.places(request('/api/member/places','POST',{placeId:place.id,listType:'wishlist'})),(r,d)=>r.ok&&d.wishlist.includes(place.id));checks++;
+await check('save live place with legacy draft JSON',handlers.places(request('/api/member/places','POST',{placeId:legacyPlace.id,listType:'wishlist'})),(r,d)=>r.ok&&d.wishlist.includes(legacyPlace.id));checks++;
+const reloadedHandlers=createHostedMemberHandlers({env,fetcher,rateLimit:async()=>{},member:async()=>({user,token:'qa-token'})});
+await check('wishlist survives handler restart',reloadedHandlers.places(request('/api/member/places')),(r,d)=>r.ok&&d.wishlist.includes(legacyPlace.id));checks++;
+const otherUserHandlers=createHostedMemberHandlers({env,fetcher,rateLimit:async()=>{},member:async()=>({user:{...user,id:'qa-other-user'},token:'qa-other-token'})});
+await check('wishlist is scoped to its account',otherUserHandlers.places(request('/api/member/places')),(r,d)=>r.ok&&d.wishlist.length===0);checks++;
+await check('save visited place',handlers.places(request('/api/member/places','POST',{placeId:place.id,listType:'visited'})),(r,d)=>r.ok&&d.visited.includes(place.id));checks++;
+await check('visited place survives handler restart',reloadedHandlers.places(request('/api/member/places')),(r,d)=>r.ok&&d.visited.includes(place.id));checks++;
 await check('reject unknown wishlist place',handlers.places(request('/api/member/places','POST',{placeId:'not-a-live-place',listType:'wishlist'})),r=>r.status===404);checks++;
-await check('remove wishlist place',handlers.places(request('/api/member/places','DELETE',{placeId:place.id,listType:'wishlist'})),(r,d)=>r.ok&&d.wishlist.length===0);checks++;
+await check('remove wishlist place',handlers.places(request('/api/member/places','DELETE',{placeId:place.id,listType:'wishlist'})),(r,d)=>r.ok&&!d.wishlist.includes(place.id)&&d.wishlist.includes(legacyPlace.id));checks++;
+await check('remove legacy wishlist place',handlers.places(request('/api/member/places','DELETE',{placeId:legacyPlace.id,listType:'wishlist'})),(r,d)=>r.ok&&d.wishlist.length===0);checks++;
 
 const start=new Date(Date.now()+40*86400000).toISOString().slice(0,10),end=new Date(Date.now()+42*86400000).toISOString().slice(0,10);
 const trip={id:'qa-hosted-trip-01',tripName:'Hosted QA itinerary',startingLocation:'Lahore',startDate:start,endDate:end,travelerGroup:'Solo',travelerCount:1,transportation:'Car',tripType:'Solo',budget:null,travelPace:'Relaxed',destinations:[{id:place.id,day:1}]};
 await check('reject invalid trip dates',handlers.trips(request('/api/member/trips','POST',{trip:{...trip,startDate:'2026-02-30'}})),r=>r.status===422);checks++;
 await check('save hosted trip',handlers.trips(request('/api/member/trips','POST',{trip})),(r,d)=>r.ok&&d.items.some(item=>item.id===trip.id));checks++;
+await check('save trip with live legacy destination',handlers.trips(request('/api/member/trips','POST',{trip:{...trip,destinations:[{id:legacyPlace.id,day:1}]}})),(r,d)=>r.ok&&d.items.some(item=>item.destinations.some(stop=>stop.id===legacyPlace.id)));checks++;
 let trips=await check('read hosted trip',handlers.trips(request('/api/member/trips')),(r,d)=>r.ok&&d.items.some(item=>item.id===trip.id));checks++;
 await check('submit saved itinerary',handlers.submitTrip(request(`/api/member/trips/${trip.id}/submit`,'POST',{})),(r,d)=>r.ok&&d.request.status==='new');checks++;
 trips=await check('trip includes admin request status',handlers.trips(request('/api/member/trips')),(r,d)=>r.ok&&d.items.some(item=>item.id===trip.id&&item.adminRequest?.status==='new'));checks++;
 await check('delete hosted trip',handlers.tripItem(request(`/api/member/trips/${trip.id}`,'DELETE')),(r,d)=>r.ok);checks++;
 
 await check('save hosted article',handlers.savedArticles(request('/api/saved-articles','POST',{articleId:story.id})),(r,d)=>r.ok&&d.articleId===story.id);checks++;
+await check('save live story with legacy draft JSON',handlers.savedArticles(request('/api/saved-articles','POST',{articleId:legacyStory.id})),(r,d)=>r.ok&&d.articleId===legacyStory.id);checks++;
 await check('read hosted article',handlers.savedArticles(request('/api/saved-articles')),(r,d)=>r.ok&&d.items.some(item=>item.articleId===story.id));checks++;
 await check('remove hosted article',handlers.savedArticle(request(`/api/saved-articles/${story.id}`,'DELETE')),(r,d)=>r.ok&&d.articleId===story.id);checks++;
 await check('reject unknown saved article',handlers.savedArticles(request('/api/saved-articles','POST',{articleId:'missing-story'})),r=>r.status===404);checks++;

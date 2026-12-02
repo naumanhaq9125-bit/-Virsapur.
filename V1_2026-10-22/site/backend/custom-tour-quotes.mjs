@@ -44,7 +44,7 @@ export function createHostedQuoteHandlers({env=process.env,fetch=globalThis.fetc
           cms.request('/rest/v1/cms_live_snapshots',{query:{select:'data',content_kind:'eq.record',collection:'eq.heritagePlaces',record_id:`in.(${ids.join(',')})`,limit:String(MAX_ITINERARY_PLACES)}}),
           cms.request('/rest/v1/cms_live_snapshots',{query:{select:'data',content_kind:'eq.singleton',collection:'eq.singletons',record_id:'eq.site',limit:'1'}})
         ]);
-        const checked=validateQuoteInput(input,places.map(row=>row.data));
+        const checked=validateQuoteInput(input,places.filter(row=>row.data&&!row.data.demo).map(row=>({...row.data,status:'published'})));
         if(checked.errors.length)throw failure(checked.errors.join(' '),422);
         const id='VQ-'+randomUUID(),now=new Date().toISOString();
         await cms.request('/rest/v1/custom_tour_quote_requests',{method:'POST',headers:{Prefer:'return=minimal'},body:{id,request_data:checked.value,origin:tourOrigin(site[0]?.data||{}),status:'new',internal_notes:'',quoted_amount:null,quote_currency:'PKR',created_at:now,updated_at:now}});
