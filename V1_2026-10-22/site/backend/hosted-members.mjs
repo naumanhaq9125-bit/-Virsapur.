@@ -33,6 +33,8 @@ async function liveTrip(cms,id){
   // Membership in cms_live_snapshots is the publication decision. Legacy
   // snapshots may still carry the working record's old draft JSON status.
   if(!trip||trip.scheduleType!=='heritage-trip'||trip.demo)throw error('This official trip is not available.',404);
+  const working=await cms.request('/rest/v1/cms_records',{query:{select:'status',collection:'eq.events',id:`eq.${id}`,limit:'1'}});
+  if(working[0]?.status==='archived')throw error('This official trip is no longer available for booking.',409);
   if(!Number.isFinite(Date.parse(trip.start))||!Number.isFinite(Date.parse(trip.end))||Date.parse(trip.end)<=Date.parse(trip.start))throw error('This trip schedule is invalid.',409);
   if(!['open','closed','cancelled','draft'].includes(trip.registrationState))throw error('This trip registration setting is invalid.',409);
   if(trip.capacity!=null&&(!Number.isInteger(Number(trip.capacity))||Number(trip.capacity)<1||Number(trip.capacity)>100000))throw error('This trip capacity is invalid.',409);

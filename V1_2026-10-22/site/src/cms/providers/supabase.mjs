@@ -123,6 +123,21 @@ export function createSupabaseProvider(options = {}) {
       await audit("content.saved", actorId, { name });
       return { ok: true };
     },
+    async archiveOfficialTrip(id, actorId) {
+      const rows = await rest("cms_records", { query: { select: "collection,id,slug,status,data", collection: "eq.events", id: `eq.${id}`, limit: "1" } });
+      const current = rows[0];
+      if (!current || current.data?.scheduleType !== "heritage-trip") throw Object.assign(new Error("Official trip not found."), { status: 404 });
+      const bookings = await rest("official_trip_bookings", { query: { select: "id", trip_id: `eq.${id}`, limit: "1" } });
+      if (bookings.length) throw Object.assign(new Error("This trip has booking history and cannot be deleted."), { status: 409 });
+      const live = await rest("cms_live_snapshots", { query: { select: "record_id", content_kind: "eq.record", collection: "eq.events", record_id: `eq.${id}`, limit: "1" } });
+      if (current.status !== "archived" || current.data.status !== "archived") {
+        const data = { ...current.data, status: "archived", registrationState: "cancelled", updatedAt: new Date().toISOString() };
+        await rest("cms_revisions", { method: "POST", body: { collection: "events", record_id: id, data: current.data, status: current.status, actor_id: actorId, reason: "delete" }, headers: { Prefer: "return=minimal" } });
+        await rest("cms_records", { method: "PATCH", query: { collection: "eq.events", id: `eq.${id}` }, body: { data, status: "archived", updated_at: data.updatedAt, updated_by: actorId }, headers: { Prefer: "return=minimal" } });
+        await audit("trip.deleted", actorId, { id, liveRemovalRequired: live.length > 0 });
+      }
+      return { liveRemovalRequired: live.length > 0 };
+    },
     async stagePublication({ contentKind = "record", collection, id, actorId, unpublish = false }) {
       if (contentKind === "record" && !unpublish) {
         const rows = await rest("cms_records", { query: { select: "data", collection: `eq.${collection}`, id: `eq.${id}`, limit: "1" } });

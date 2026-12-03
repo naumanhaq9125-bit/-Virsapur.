@@ -4,6 +4,7 @@ const routes = [
   ["/api/activity", () => import("../backend/vercel-handlers/activity.js")],
   ["/api/admin-custom-tour-quotes", () => import("../backend/vercel-handlers/admin-custom-tour-quotes.js")],
   ["/api/admin/trip-bookings", () => import("../backend/vercel-handlers/admin/trip-bookings.js")],
+  ["/api/admin/official-trips-delete", () => import("../backend/vercel-handlers/admin/official-trips-delete.js")],
   ["/api/auth/login", () => import("../backend/vercel-handlers/auth/login.js")],
   ["/api/auth/logout", () => import("../backend/vercel-handlers/auth/logout.js")],
   ["/api/auth/profile", () => import("../backend/vercel-handlers/auth/profile.js")],

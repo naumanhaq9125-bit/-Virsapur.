@@ -17,6 +17,7 @@ const fetcher=async(input,options={})=>{
   const url=new URL(input);
   if(url.pathname==='/rest/v1/official_trip_bookings')return Response.json(filterRows(url));
   if(url.pathname==='/rest/v1/cms_live_snapshots')return Response.json([{data:{id:'qa-trip',scheduleType:'heritage-trip',registrationState:'open',start:new Date(Date.now()+86400000).toISOString(),end:new Date(Date.now()+172800000).toISOString(),capacity:10,commerce:{amount:50,currency:'PKR'}}}]);
+  if(url.pathname==='/rest/v1/cms_records')return Response.json([{status:'published'}]);
   if(url.pathname==='/rest/v1/rpc/official_trip_seats_used')return Response.json(bookings.filter(row=>['pending','confirmed','pending_payment'].includes(row.status)).reduce((sum,row)=>sum+row.seats,0));
   if(url.pathname==='/rest/v1/rpc/reconcile_official_trip_checkout'){
     const body=JSON.parse(options.body),row=bookings.find(item=>item.id===body.p_booking_id);

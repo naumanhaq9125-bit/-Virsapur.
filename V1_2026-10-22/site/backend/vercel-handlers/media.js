@@ -19,6 +19,8 @@ export default { async fetch(request) {
     const session = await requireAdmin(request);
     const { default: sharp } = await import("sharp");
     const payload = await request.json();
+    const tripPhotoOwned = payload.tripPhotoOwned === true;
+    if (tripPhotoOwned && (!String(payload.alt || "").trim() || !String(payload.credit || "").trim())) return json({ ok: false, error: "Add a photo description and photographer credit before uploading a trip photo." }, 422);
     const mime = String(payload.mime || "").toLowerCase();
     const extension = allowed.get(mime);
     if (!extension) return json({ ok: false, error: "Upload a JPG, PNG, or WebP image." }, 415);
@@ -35,7 +37,7 @@ export default { async fetch(request) {
     const large = await image.clone().resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
     const config = cmsConfig();
     await Promise.all([upload(config, originalPath, bytes, mime), upload(config, derivative640, small, "image/webp"), upload(config, derivative1280, large, "image/webp")]);
-    const item = { id, type: "image", status: "draft", src: null, derivatives: null, storage: { visibility: "private", bucket: config.privateStorageBucket, originalPath, derivativePaths: [derivative640, derivative1280] }, width: meta.width, height: meta.height, alt: payload.alt || "", caption: payload.caption || "", credit: payload.credit || "", focalX: Number(payload.focalX ?? 50), focalY: Number(payload.focalY ?? 50), createdAt: new Date().toISOString(), createdBy: session.user.id };
+    const item = { id, type: "image", status: "draft", src: null, derivatives: null, storage: { visibility: "private", bucket: config.privateStorageBucket, originalPath, derivativePaths: [derivative640, derivative1280] }, width: meta.width, height: meta.height, alt: payload.alt || "", caption: payload.caption || "", credit: payload.credit || "", ...(tripPhotoOwned ? { creator: payload.credit.trim(), license: "Original photograph; permission granted for Virsapur publication", sourceUrl: `${config.supabaseUrl}/storage/v1/object/authenticated/${config.privateStorageBucket}/${originalPath}`, approvedUsage: "Virsapur official trip pages", productionCleared: true } : {}), focalX: Number(payload.focalX ?? 50), focalY: Number(payload.focalY ?? 50), createdAt: new Date().toISOString(), createdBy: session.user.id };
     const provider = createSupabaseProvider();
     const content = await provider.loadAll();
     await provider.save("media", [item, ...(content.media || [])], session.user.id);

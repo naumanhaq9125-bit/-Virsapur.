@@ -12,7 +12,7 @@
 .official-trip-admin-heading h2,.official-trip-saved-heading h2{margin:0;font:600 1.35rem/1.2 Georgia,serif}
 .official-trip-admin-heading p,.official-trip-saved-heading p{margin:7px 0 0;color:#6f6d70;font-size:.86rem;line-height:1.5}
 .official-trip-admin-heading button{flex:0 0 auto}
-.official-trip-editor-host{min-width:0}
+.official-trip-editor-host{min-width:0;scroll-margin-top:24px}
 .official-trip-editor-host .editor-form{padding:24px}
 .official-trip-form{min-width:0;gap:22px}
 .official-trip-form>.field-grid{min-width:0;gap:20px 22px}
@@ -22,6 +22,7 @@
 .official-trip-form .trip-schedule-fields>.field-grid{min-width:0;gap:16px 20px}
 .official-trip-form .trip-cover-image-field{margin-top:18px;padding-top:18px;border-top:1px solid #ded4c6}
 .official-trip-form .trip-cover-image-field p{margin:0;color:#6f6d70;font-size:.78rem;line-height:1.55;font-weight:400}
+.official-trip-form .trip-cover-image-field input[type="checkbox"]{width:auto;justify-self:start}
 .official-trip-form .trip-schedule-fields label{min-width:0}
 .official-trip-form .trip-optional-details{margin-top:18px;background:#fff}
 .official-trip-form .notice{margin:0;line-height:1.55}
@@ -45,6 +46,7 @@
 .official-trip-row>div small+small{color:#8a8177;font-size:.76rem}
 .official-trip-row button{align-self:center;white-space:nowrap}
 .official-trip-row>.official-trip-row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.official-trip-row-actions [data-trip-delete]{color:var(--red);border-color:var(--red)}
 .official-trip-status{display:inline-flex;align-items:center;justify-content:center;min-height:25px;padding:3px 9px;border-radius:999px;background:#eee4d7;font-size:.7rem;text-transform:capitalize;white-space:nowrap}
 .official-trip-status--published{background:#e4f1e7;color:#285b35}
 .official-trip-status--archived{background:#eee;color:#555}

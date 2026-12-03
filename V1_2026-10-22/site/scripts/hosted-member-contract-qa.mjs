@@ -13,7 +13,7 @@ const eventSource=events.find(item=>item.status==='published'&&item.scheduleType
 assert.ok(place&&story&&eventSource,'Published place, story and official trip fixtures are required.');
 const event={...eventSource,id:'qa-hosted-future-trip',start:new Date(Date.now()+7*86400000).toISOString(),end:new Date(Date.now()+9*86400000).toISOString()};
 
-const state={places:[],trips:[],saved:[],quotes:[],bookings:[],bookingRpcError:null};
+const state={places:[],trips:[],saved:[],quotes:[],bookings:[],bookingRpcError:null,archivedTrips:new Set()};
 const user={id:'qa-user-001',email:'qa@example.com',user_metadata:{full_name:'QA Traveler'}};
 const env={PRODUCTION_CMS_ENABLED:'true',CMS_DATA_MODE:'production',SUPABASE_URL:'https://supabase.example',SUPABASE_PUBLISHABLE_KEY:'qa-publishable',SUPABASE_SECRET_KEY:'qa-secret',TRIP_BOOKINGS_ENABLED:'true',PAYMENT_MODE:'disabled'};
 const fetcher=async(input,options={})=>{
@@ -26,6 +26,9 @@ const fetcher=async(input,options={})=>{
     const included=recordFilter.startsWith('in.(')?recordFilter.slice(4,-1).split(','):null;
     const rows=collection==='heritagePlaces'?[...placeRecords,legacyPlace]:collection==='stories'?[...stories,story,legacyStory]:collection==='events'?[...events,event]:[];
     value=rows.filter(row=>(!recordFilter||(included?included.includes(row.id):row.id===id))&&(row.status==='published'||row.id===legacyPlace.id||row.id===legacyStory.id)).map(row=>({record_id:row.id,data:row}));
+  }else if(path==='/rest/v1/cms_records'){
+    const id=url.searchParams.get('id')?.replace(/^eq\./,'');
+    value=id?[{status:state.archivedTrips.has(id)?'archived':'published'}]:[];
   }else if(path==='/rest/v1/member_places'){
     const id=url.searchParams.get('place_id')?.replace(/^eq\./,'');
     const kind=url.searchParams.get('list_type')?.replace(/^eq\./,'');
@@ -90,6 +93,9 @@ await check('read hosted article',handlers.savedArticles(request('/api/saved-art
 await check('remove hosted article',handlers.savedArticle(request(`/api/saved-articles/${story.id}`,'DELETE')),(r,d)=>r.ok&&d.articleId===story.id);checks++;
 await check('reject unknown saved article',handlers.savedArticles(request('/api/saved-articles','POST',{articleId:'missing-story'})),r=>r.status===404);checks++;
 
+state.archivedTrips.add(event.id);
+await check('archived live trip blocks booking',handlers.tripBooking(request(`/api/trip-bookings?tripId=${encodeURIComponent(event.id)}`)),r=>r.status===409);checks++;
+state.archivedTrips.delete(event.id);
 await check('trip seat availability',handlers.tripBooking(request(`/api/trip-bookings?tripId=${encodeURIComponent(event.id)}`)),(r,d)=>r.ok&&d.registrationState==='open'&&d.availableSeats!==0);checks++;
 const booking=await check('create pending seat request',handlers.tripBooking(request('/api/trip-bookings','POST',{tripId:event.id,fullName:user.user_metadata.full_name,email:user.email,phone:'',seats:1,bookingAction:'request'})),(r,d)=>r.status===201&&d.booking.status==='pending');checks++;
 state.bookingRpcError={code:'P0001',message:'Not enough seats remain for this reservation'};

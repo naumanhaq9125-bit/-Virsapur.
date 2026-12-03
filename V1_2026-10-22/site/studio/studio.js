@@ -13,8 +13,10 @@
   let selected = null;
   let tripFeedback = "";
   let showPastOfficialTrips = false;
+  let showRemovedOfficialTrips = false;
   let localProductionStatus = null;
   let activePublishJobId = null;
+  let autoRemovingJobId = null;
   let previewPollGeneration = 0;
   let sessionRefreshPromise = null;
   const unsavedRecordIds = new Set();
@@ -99,6 +101,21 @@
     saveState.textContent=unpublish?"Starting unpublish deployment…":"Validating and starting deployment…";
     try{const result=await request("/api/publish",{method:"POST",body:JSON.stringify({collection,id,unpublish})});activePublishJobId=result.job.id;saveState.textContent=result.message;await load();return true;}catch(error){saveState.textContent="Publishing needs attention";alert(error.message);return false;}
   }
+  async function completeTripRemoval(jobId){
+    try{
+      for(let attempt=0;attempt<60;attempt++){
+        const result=await request(`/api/publish-status?jobId=${encodeURIComponent(jobId)}`);
+        if(result.readyToPromote){
+          saveState.textContent="Verified removal; promoting to the live site…";
+          const outcome=await request("/api/publish-finalize",{method:"POST",body:JSON.stringify({jobId})});
+          activePublishJobId=null;autoRemovingJobId=null;selected=null;tripFeedback="Trip removed from the live site and Studio schedule.";saveState.textContent=outcome.message;await load();return;
+        }
+        if(["failed","promotion_uncertain"].includes(result.job?.state))throw Error(result.job.error||"Live removal needs attention. Use the publishing status control to review it.");
+        await new Promise(resolve=>setTimeout(resolve,3000));
+      }
+      throw Error("Live removal is still building. Leave this page open or use the publishing status control when it shows Verified.");
+    }catch(error){autoRemovingJobId=null;tripFeedback=`Trip is archived, but live removal needs attention: ${error.message}`;if(view==="events")officialTripsView();saveState.textContent="Live removal needs attention";await pollPublishStatus();}
+  }
   async function publishSingleton(id){
     if(!isProduction||session?.role!=="owner")return;
     if(!confirm(`Build and verify a versioned production candidate for ${id}? Nothing becomes live until you explicitly promote it.`))return;
@@ -110,13 +127,13 @@
     try{
       const result=await request(statusUrl);
       if(!result.job){pill.hidden=true;return;}
-      const job=result.job, uncertain=job.state==="promotion_uncertain";
+      const job=result.job, uncertain=job.state==="promotion_uncertain", autoRemoving=job.id===autoRemovingJobId;
       activePublishJobId=job.id;
       pill.hidden=false;
-      pill.textContent=result.readyToPromote?"Verified · click to promote live":uncertain?"Promotion uncertain · click to recheck":`Deployment: ${job.state}`;
+      pill.textContent=result.readyToPromote?(autoRemoving?"Verified · removing trip from live site…":"Verified · click to promote live"):uncertain?"Promotion uncertain · click to recheck":`Deployment: ${job.state}`;
       pill.title=job.error||job.deployment_url||"Exact versioned publishing job";
-      pill.style.cursor=result.readyToPromote||uncertain?"pointer":"default";
-      pill.onclick=result.readyToPromote||uncertain?async()=>{
+      pill.style.cursor=!autoRemoving&&(result.readyToPromote||uncertain)?"pointer":"default";
+      pill.onclick=!autoRemoving&&(result.readyToPromote||uncertain)?async()=>{
         if(!confirm(uncertain?"Recheck the exact candidate and Production domain, and retry its promotion only if safe?":"Promote this exact verified deployment to the public website?"))return;
         pill.onclick=null;pill.textContent=uncertain?"Checking promotion…":"Promoting…";
         try{
@@ -172,7 +189,30 @@
   }
   function tripCoverImageField(item,data){
     const options=(data.media||[]).filter(media=>media.productionCleared===true).map(media=>`<option value="${esc(media.id)}">${esc(media.caption||media.alt||media.id)}</option>`).join("");
-    return `<div class="field-grid trip-cover-image-field"><label class="wide">Trip photo for the card and detail page<select name="tripCoverImage"><option value="">Use the first destination’s photo automatically</option><option value="__keep">Keep the current cover photo</option>${options}</select></label><p class="wide">Add heritage destinations below; Virsapur uses the first stop’s approved photo. Choose an approved Media photo to override it.</p></div>`;
+    return `<div class="field-grid trip-cover-image-field"><label class="wide">Trip photo for the card and detail page<select name="tripCoverImage"><option value="">Use the first destination’s photo automatically</option><option value="__keep">Keep the current cover photo</option>${options}</select></label><p class="wide">Choose an approved Media photo, or upload your own photograph below. Uploads are saved to the Media library when you save the trip.</p><label class="wide">Upload your own trip photo<input type="file" name="tripPhotoFile" accept="image/jpeg,image/png,image/webp"></label><label class="wide">Photo description for accessibility<input name="tripPhotoAlt" maxlength="300" placeholder="Describe what the photograph shows"></label><label class="wide">Photographer / credit<input name="tripPhotoCredit" maxlength="200" placeholder="Name to credit on the site"></label><label class="wide"><input type="checkbox" name="tripPhotoRights"> I own this photograph or have written permission to publish it on Virsapur.</label><p class="wide" data-trip-photo-status role="status"></p></div>`;
+  }
+  async function uploadTripPhoto(form){
+    const file=form.elements.tripPhotoFile?.files?.[0];
+    if(!file)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Choose a JPG, PNG or WebP trip photo.");
+    const alt=form.elements.tripPhotoAlt.value.trim(),credit=form.elements.tripPhotoCredit.value.trim();
+    if(!alt||!credit||!form.elements.tripPhotoRights.checked)throw Error("Add a photo description and credit, then confirm you have permission to publish the photograph.");
+    const status=form.querySelector("[data-trip-photo-status]");status.textContent="Processing and uploading the trip photo…";
+    let upload=file;
+    if(typeof createImageBitmap==="function"){
+      const bitmap=await createImageBitmap(file);
+      const ratio=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+      canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+      for(const quality of [.85,.7,.55]){upload=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));if(upload?.size<=2_800_000)break;}
+    }
+    if(!upload||upload.size>2_800_000)throw Error("This photograph is too large to upload. Choose one under 3 MB or resize it first.");
+    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Could not read the trip photo."));reader.readAsDataURL(upload);});
+    const uploadName=upload.type==="image/webp"?file.name.replace(/\.[^.]+$/,".webp"):file.name;
+    const result=await request("/api/media",{method:"POST",body:JSON.stringify({name:uploadName,mime:upload.type,data:encoded,alt,credit,tripPhotoOwned:true})});
+    data.media=[result.item,...(data.media||[])];
+    const option=document.createElement("option");option.value=result.item.id;option.textContent=alt;form.elements.tripCoverImage.append(option);form.elements.tripCoverImage.value=result.item.id;
+    form.elements.tripPhotoFile.value="";status.textContent="Photo uploaded. Save the trip, then publish its changes to show the photo on the public site.";
   }
   function officialTripFields(item,data){
     return `<div class="field-grid"><input type="hidden" name="scheduleType" value="heritage-trip"><input type="hidden" name="programmeId" value="${esc(item.programmeId||"")}"><label>Trip availability<select name="registrationState"><option value="draft">To be announced</option><option value="open">Places available</option><option value="closed">Full</option><option value="cancelled">Cancelled</option></select></label><label>Start date &amp; time<input name="start" type="datetime-local"></label><label>End date &amp; time<input name="end" type="datetime-local"></label><label class="wide">Meeting point / location<input name="location" placeholder="City or meeting point"></label><label>Seat price per person (PKR)<input name="seatPrice" type="number" min="0" step="0.01" placeholder="Leave blank for free booking"></label><label>Available seats<input name="capacity" type="number" min="1" max="100000" placeholder="Leave blank for unlimited"></label><p class="field-help">Set the trip capacity here. Leave blank for unlimited seats. Seat price is charged per person; estimated travel budget is informational.</p><details class="wide trip-optional-details"><summary>Travel preferences (needed to publish)</summary><div class="field-grid"><label>Transportation<select name="transportation"><option value="">Choose transport</option><option>Car</option><option>Bike</option><option>Public transport</option></select></label><label>Trip type<select name="tripType"><option value="">Choose trip type</option><option>Solo</option><option>Family</option><option>Friends</option><option>Educational</option></select></label><label>Travel pace<select name="travelPace"><option value="">Choose a pace</option><option>Relaxed</option><option>Moderate</option><option>Fast</option></select></label><label>Travelers per group<input name="travelerCount" type="number" min="1" max="100"></label><label>Estimated budget per traveler (PKR)<input name="budget" type="number" min="0" step="1000"></label></div></details></div><p class="notice">Next, search for the heritage places included in this trip. Their order becomes the itinerary.</p>`;
@@ -222,38 +262,57 @@
   function officialTripsView(){
     setHeading("Official Trips / Schedule","Create public heritage trip cards");
     const items=data.events||[];
+    const liveIds=new Set((Array.isArray(data.publicationEvents)?data.publicationEvents:[]).map(item=>item.id));
+    const listedItems=items.filter(item=>showRemovedOfficialTrips||item.status!=="archived"||!Array.isArray(data.publicationEvents)||liveIds.has(item.id));
     const today=new Date();today.setHours(0,0,0,0);
     const isCurrentOrUpcoming=item=>{const value=item.end||item.start;if(!value)return true;const date=new Date(value);if(!Number.isFinite(date.getTime()))return true;date.setHours(0,0,0,0);return date>=today;};
-    const visibleItems=showPastOfficialTrips?items:items.filter(isCurrentOrUpcoming);
+    const visibleItems=showPastOfficialTrips?listedItems:listedItems.filter(isCurrentOrUpcoming);
     const feedback=tripFeedback;tripFeedback="";
-    if(selected===null&&visibleItems.length)selected=visibleItems[0].id;
+    if(selected!=="new"&&!listedItems.some(item=>item.id===selected))selected=visibleItems[0]?.id||null;
     const creating=selected==="new";
     const current=creating?recordDefaults("events"):items.find(item=>item.id===selected)||null;
-    panel.innerHTML=`<div class="official-trip-admin"><header class="official-trip-admin-heading"><div><h2>Official heritage trips</h2><p>Add one trip at a time. Drafts stay in Preview; published trips appear on the visitor site.</p></div><button class="primary" type="button" data-trip-create>Create official trip</button></header>${feedback?`<p class="notice official-trip-feedback" role="status" aria-live="polite">${esc(feedback)}</p>`:""}<div class="official-trip-editor-host" data-trip-editor></div><section class="surface official-trip-saved"><div class="official-trip-saved-heading"><div><h2>Trips in your schedule</h2><p>${items.length} saved ${items.length===1?"trip":"trips"}</p></div></div><div class="official-trip-list" data-official-trip-list>${items.length?items.map(item=>`<article class="official-trip-row"><div><strong>${esc(item.title||"Untitled trip")}</strong><span class="official-trip-status official-trip-status--${esc(item.status||"draft")}">${esc(item.status||"draft")}</span><small>${item.start?esc(new Date(item.start).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short"})):"Date not set"}${item.location?" · "+esc(item.location):""}</small><small>Last saved: ${esc(displayDateTime(item.updatedAt))}</small></div><button type="button" data-trip-edit="${esc(item.id)}">Edit trip</button></article>`).join(""):'<p class="empty">No trips yet. Choose “Create official trip” to add the first one.</p>'}</div></section></div>`;
+    panel.innerHTML=`<div class="official-trip-admin"><header class="official-trip-admin-heading"><div><h2>Official heritage trips</h2><p>Add one trip at a time. Drafts stay in Preview; published trips appear on the visitor site.</p></div><button class="primary" type="button" data-trip-create>Create official trip</button></header>${feedback?`<p class="notice official-trip-feedback" role="status" aria-live="polite">${esc(feedback)}</p>`:""}<div class="official-trip-editor-host" data-trip-editor></div><section class="surface official-trip-saved"><div class="official-trip-saved-heading"><div><h2>Trips in your schedule</h2><p>${listedItems.length} saved ${listedItems.length===1?"trip":"trips"}</p></div></div><div class="official-trip-list" data-official-trip-list>${listedItems.length?listedItems.map(item=>`<article class="official-trip-row"><div><strong>${esc(item.title||"Untitled trip")}</strong><span class="official-trip-status official-trip-status--${esc(item.status||"draft")}">${esc(item.status||"draft")}</span><small>${item.start?esc(new Date(item.start).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short"})):"Date not set"}${item.location?" · "+esc(item.location):""}</small><small>Last saved: ${esc(displayDateTime(item.updatedAt))}</small></div><button type="button" data-trip-edit="${esc(item.id)}">Edit trip</button></article>`).join(""):'<p class="empty">No trips yet. Choose “Create official trip” to add the first one.</p>'}</div></section></div>`;
     if(isProduction&&Array.isArray(data.publicationEvents)){
       const liveById=new Map((data.publicationEvents||[]).map(record=>[record.id,record]));
       panel.querySelectorAll(".official-trip-row").forEach((row,index)=>{
-        const item=items[index],live=liveById.get(item.id),note=document.createElement("small");
+        const item=listedItems[index],live=liveById.get(item.id),note=document.createElement("small");
         note.className="official-trip-publication-note";
         note.textContent=live?(live.demo?"Live CMS snapshot is marked demo; public build excludes it":live.status!=="published"?`Live CMS snapshot · legacy ${live.status||"missing"} status · rebuilt as published`:isCurrentOrUpcoming(live)?"Live CMS snapshot · scheduled":"Live CMS snapshot · past schedule"):(item.status==="published"?"Working status says published; no live CMS snapshot":"Not published to the public CMS");
         row.querySelector("div")?.append(note);
       });
     }
     const savedHeading=panel.querySelector(".official-trip-saved-heading");
-    savedHeading.querySelector("p").textContent=`${visibleItems.length} ${showPastOfficialTrips?"shown":"current or upcoming"} · ${items.length} total`;
-    if(items.some(item=>!isCurrentOrUpcoming(item))){const toggle=document.createElement("button");toggle.type="button";toggle.textContent=showPastOfficialTrips?"Hide past trips":"Show past trips";toggle.addEventListener("click",()=>{showPastOfficialTrips=!showPastOfficialTrips;officialTripsView();});savedHeading.append(toggle);}
+    savedHeading.querySelector("p").textContent=`${visibleItems.length} ${showPastOfficialTrips?"shown":"current or upcoming"} · ${listedItems.length} total`;
+    if(listedItems.some(item=>!isCurrentOrUpcoming(item))){const toggle=document.createElement("button");toggle.type="button";toggle.textContent=showPastOfficialTrips?"Hide past trips":"Show past trips";toggle.addEventListener("click",()=>{showPastOfficialTrips=!showPastOfficialTrips;officialTripsView();});savedHeading.append(toggle);}
+    if(isProduction&&Array.isArray(data.publicationEvents)&&items.some(item=>item.status==="archived"&&!liveIds.has(item.id))){const toggle=document.createElement("button");toggle.type="button";toggle.textContent=showRemovedOfficialTrips?"Hide removed trips":"Show removed trips";toggle.addEventListener("click",()=>{showRemovedOfficialTrips=!showRemovedOfficialTrips;officialTripsView();});savedHeading.append(toggle);}
     const visibleIds=new Set(visibleItems.map(item=>item.id));
     for(const edit of panel.querySelectorAll("[data-trip-edit]")){
       const id=edit.dataset.tripEdit,row=edit.closest(".official-trip-row");
       if(!visibleIds.has(id)){row.remove();continue;}
       const actions=document.createElement("div");actions.className="official-trip-row-actions";edit.replaceWith(actions);actions.append(edit);
-      if(!isProduction){const remove=document.createElement("button");remove.type="button";remove.dataset.tripDelete=id;remove.textContent="Delete trip";actions.append(remove);}
+      if(!isProduction||session?.role==="owner"){const remove=document.createElement("button");remove.type="button";remove.dataset.tripDelete=id;remove.textContent=isProduction&&items.find(item=>item.id===id)?.status==="archived"?"Finish live removal":"Delete trip";actions.append(remove);}
     }
     const list=panel.querySelector("[data-official-trip-list]");
     if(!visibleItems.length&&items.length)list.innerHTML='<p class="empty">No current or upcoming trips. Past trips are hidden.</p>';
     panel.querySelectorAll("[data-trip-delete]").forEach(button=>button.addEventListener("click",async()=>{
       if(!window.VirsapurLocalEditor.canLeave(panel))return;
       const id=button.dataset.tripDelete,trip=items.find(item=>item.id===id);if(!trip)return;
+      if(isProduction){
+        if(!window.confirm(`Remove “${trip.title||"Untitled trip"}” from Studio and the live site? Trips with booking history cannot be removed. A live trip remains public until you promote its verified removal candidate.`))return;
+        button.disabled=true;
+        try{
+          const result=await request("/api/admin/official-trips-delete",{method:"POST",body:JSON.stringify({id})});
+          if(result.liveRemovalRequired){
+            const staged=await request("/api/publish",{method:"POST",body:JSON.stringify({collection:"events",id,unpublish:true})});
+            activePublishJobId=staged.job.id;
+            autoRemovingJobId=staged.job.id;
+            tripFeedback="Live removal is building. Keep this page open while Studio verifies and promotes it automatically.";
+          }else{selected=null;tripFeedback=`${trip.title||"Trip"} was removed from the schedule.`;}
+          await load();
+          if(result.liveRemovalRequired)void completeTripRemoval(activePublishJobId);
+        }catch(error){tripFeedback=`Removal needs attention: ${error.message}. Retry Delete if the trip still appears.`;officialTripsView();}
+        return;
+      }
       if(!window.confirm(`Delete “${trip.title||"Untitled trip"}” from the schedule? This cannot be undone. Trips with booking history cannot be deleted.`))return;
       button.disabled=true;const next=items.filter(item=>item.id!==id);
       if(await save("events",next)){
@@ -277,9 +336,9 @@
       form.querySelector("[data-archive]").textContent="Archive trip";
       if(creating)form.querySelector("[data-archive]").hidden=true;
       const note=document.createElement("p");note.className="notice official-trip-save-note";note.textContent=isProduction?"Save as Draft or Review first. Publish builds a candidate; when it is verified, choose Promote Live to show the trip to visitors.":"Save keeps the trip in Preview. Publish to Local Production makes it public; open seat reservations are saved in the booking database.";form.querySelector(".form-actions").before(note);
-      if(!isProduction){const publishButton=document.createElement("button");publishButton.type="button";publishButton.className="primary";publishButton.textContent="Publish to Local Production";publishButton.addEventListener("click",async()=>{const validation=form.querySelector("[data-validation]");publishButton.disabled=true;try{const updated={...collectForm(form,"events",current),status:"published"};const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){selected=updated.id;if(await publishLocalProduction()){tripFeedback=`Local Production published successfully at ${displayDateTime(localProductionStatus?.publishedAt)}.`;officialTripsView();}}}catch(error){validation.textContent=error.message;}finally{publishButton.disabled=false;}});form.querySelector(".form-actions").append(publishButton);}
+      if(!isProduction){const publishButton=document.createElement("button");publishButton.type="button";publishButton.className="primary";publishButton.textContent="Publish to Local Production";publishButton.addEventListener("click",async()=>{const validation=form.querySelector("[data-validation]");publishButton.disabled=true;try{await uploadTripPhoto(form);const updated={...collectForm(form,"events",current),status:"published"};const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){selected=updated.id;if(await publishLocalProduction()){tripFeedback=`Local Production published successfully at ${displayDateTime(localProductionStatus?.publishedAt)}.`;officialTripsView();}}}catch(error){validation.textContent=error.message;}finally{publishButton.disabled=false;}});form.querySelector(".form-actions").append(publishButton);}
       editor.append(fragment);
-      form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");try{const updated=collectForm(form,"events",current);const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){const saved=data.events.find(item=>item.id===updated.id);selected=updated.id;tripFeedback=isProduction?`Trip saved at ${displayDateTime(saved?.updatedAt)}. The public site is unchanged. Use Publish to build a candidate.`:`Trip saved successfully at ${displayDateTime(saved?.updatedAt)}. Preview is rebuilding in the background; Local Production is unchanged.`;officialTripsView();panel.querySelector(`[data-trip-edit="${CSS.escape(updated.id)}"]`)?.focus();}}catch(error){validation.textContent=error.message;}});
+      form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");const submit=form.querySelector('[type="submit"]');submit.disabled=true;try{await uploadTripPhoto(form);const updated=collectForm(form,"events",current);const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){const saved=data.events.find(item=>item.id===updated.id);selected=updated.id;tripFeedback=isProduction?`Trip saved at ${displayDateTime(saved?.updatedAt)}. The public site is unchanged. Use Publish to build a candidate.`:`Trip saved successfully at ${displayDateTime(saved?.updatedAt)}. Preview is rebuilding in the background; Local Production is unchanged.`;officialTripsView();panel.querySelector(`[data-trip-edit="${CSS.escape(updated.id)}"]`)?.focus();}}catch(error){validation.textContent=error.message;}finally{submit.disabled=false;}});
       if(!isProduction){form.querySelector("[data-publish]").hidden=true;form.querySelector("[data-unpublish]").hidden=true;}if(isProduction){form.querySelector("[data-publish]").hidden=session?.role!=="owner"||creating;form.querySelector("[data-publish]").textContent=current.status==="published"?"Publish changes":"Publish trip";form.querySelector("[data-unpublish]").hidden=session?.role!=="owner"||current.status!=="published";form.querySelector("[data-publish]").addEventListener("click",()=>publishRecord("events",current.id,false));form.querySelector("[data-unpublish]").addEventListener("click",()=>publishRecord("events",current.id,true));}
       form.querySelector("[data-archive]").addEventListener("click",async()=>{if(creating)return;const next=items.map(item=>item.id===current.id?{...item,status:"archived",updatedAt:new Date().toISOString()}:item);if(await save("events",next)){selected=current.id;officialTripsView();}});
       if(isProduction)loadRecordHistory(form.querySelector("[data-record-history]"),"events",current);
@@ -287,7 +346,7 @@
     const create=()=>{if(!window.VirsapurLocalEditor.canLeave(panel))return;selected="new";officialTripsView();panel.querySelector("[data-trip-editor]").scrollIntoView({behavior:"smooth",block:"start"});panel.querySelector('[name="title"]')?.focus({preventScroll:true});};
     panel.querySelector("[data-trip-create]").addEventListener("click",create);
     panel.querySelector("[data-trip-create-empty]")?.addEventListener("click",create);
-    panel.querySelectorAll("[data-trip-edit]").forEach(button=>button.addEventListener("click",()=>{if(!window.VirsapurLocalEditor.canLeave(panel))return;selected=button.dataset.tripEdit;officialTripsView();panel.querySelector("[name=title]")?.focus({preventScroll:true});}));
+    panel.querySelectorAll("[data-trip-edit]").forEach(button=>button.addEventListener("click",()=>{if(!window.VirsapurLocalEditor.canLeave(panel))return;selected=button.dataset.tripEdit;officialTripsView();panel.querySelector("[data-trip-editor]")?.scrollIntoView({behavior:"smooth",block:"start"});panel.querySelector("[name=title]")?.focus({preventScroll:true});}));
   }
 
   function recordsView(type){

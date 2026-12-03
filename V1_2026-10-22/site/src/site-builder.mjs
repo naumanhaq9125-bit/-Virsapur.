@@ -100,7 +100,7 @@ const recordVisualImage = item => { const value=item.featuredImage||item.image; 
 const tripVisualImage = item => {
   const current=item.image||item.featuredImage||{};
   const currentSrc=typeof current==='string'?current:current.src||'';
-  const genericDefault=!currentSrc||/(?:^|\/)hero-badshahi(?:-\d+)?\.(?:jpg|jpeg|webp|png)$/i.test(currentSrc);
+  const genericDefault=!(typeof current==='object'&&current?.mediaId)&&(!currentSrc||/(?:^|\/)hero-badshahi(?:-\d+)?\.(?:jpg|jpeg|webp|png)$/i.test(currentSrc));
   if(!genericDefault){const explicit=recordVisualImage(item);if(explicit?.allowed&&(studioMode||explicit.productionCleared===true))return explicit;}
   const firstDestination=(item.relatedHeritageIds||[])[0];
   if(firstDestination){
