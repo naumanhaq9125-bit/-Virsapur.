@@ -1170,6 +1170,7 @@ body[data-route="/heritage-map"] .map-section-full .map-stage{height:auto;min-he
 .member-booking-heading h2{margin:5px 0 0;font:500 25px/1.16 var(--serif);color:var(--ink)}
 .member-booking-status{display:inline-flex;flex:none;align-items:center;min-height:29px;padding:5px 11px;border-radius:999px;background:#f3eadb;color:#75570e;font:600 12px var(--sans)}
 .member-booking-status--confirmed{background:#e4f1e7;color:#285b35}.member-booking-status--declined,.member-booking-status--cancelled{background:#f4e4df;color:#8a392e}
+.member-booking-status--payment_review{background:#fff1c9;color:#75570e}
 .member-booking-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0 14px;padding:15px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .member-booking-card dl>div{min-width:0}.member-booking-card dt{margin-bottom:5px;color:var(--stone);font:600 11px var(--sans);text-transform:uppercase;letter-spacing:.07em}.member-booking-card dd{margin:0;font:400 13px/1.45 var(--sans);overflow-wrap:anywhere}.member-booking-card code{font-size:11px}.member-booking-note{color:var(--stone);font:400 14px/1.6 var(--sans)}
 .booking-admin-feedback{min-height:1.4em}

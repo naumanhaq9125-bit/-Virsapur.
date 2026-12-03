@@ -50,6 +50,7 @@
 .official-trip-status--archived{background:#eee;color:#555}
 .official-trip-status--review{background:#fff1c9;color:#75570e}
 .official-trip-status--pending{background:#fff1c9;color:#75570e}.official-trip-status--confirmed{background:#e4f1e7;color:#285b35}.official-trip-status--declined,.official-trip-status--cancelled{background:#f4e4df;color:#8a392e}
+.official-trip-status--payment_review{background:#fff1c9;color:#75570e}
 .official-trip-empty{padding:28px;border:1px dashed #c9bdad;border-radius:8px;text-align:center;background:#fff}
 .official-trip-empty h3{margin:0;font:600 1.2rem Georgia,serif}
 .official-trip-empty p{color:#6f6d70}
