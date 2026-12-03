@@ -38,7 +38,7 @@
     const requestStatus=document.querySelector('[data-trip-request-status]');
     const render = () => {
       const trips=readTrips().slice().sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
-      list.innerHTML=trips.length?trips.map(trip=>renderTripCard(trip,list.dataset.viewUrl,list.dataset.editUrl)).join(''):'<div class="profile-empty trip-empty"><h2>No trips saved yet</h2><p>Plan a custom tour and mark it complete after you travel to add it to your history.</p><a class="button primary" href="new/index.html">Plan your first trip</a></div>';
+      list.innerHTML=trips.length?trips.map(trip=>renderTripCard(trip,list.dataset.viewUrl,list.dataset.editUrl)).join(''):`<div class="profile-empty trip-empty"><h2>No trips saved yet</h2><p>Plan a custom tour and mark it complete after you travel to add it to your history.</p><a class="button primary" href="${esc(list.dataset.editUrl)}">Plan your first trip</a></div>`;
     };
     render();
     list.addEventListener('click',async event=>{
