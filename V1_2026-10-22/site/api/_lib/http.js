@@ -8,19 +8,25 @@ export const productionCmsUnavailable = () => isProductionCmsEnabled() ? null : 
 export function cookies(request) {
   return Object.fromEntries((request.headers.get("cookie") || "").split(";").map(value => value.trim()).filter(Boolean).map(value => { const index = value.indexOf("="); return [decodeURIComponent(value.slice(0, index)), decodeURIComponent(value.slice(index + 1))]; }));
 }
-export const sessionCookies = tokens => {
+export const memberCookieNames = Object.freeze({ access: "__Host-virsapur_access", refresh: "__Host-virsapur_refresh", csrf: "__Host-virsapur_csrf" });
+export const adminCookieNames = Object.freeze({ access: "__Host-virsapur_admin_access", refresh: "__Host-virsapur_admin_refresh", csrf: "__Host-virsapur_admin_csrf" });
+const cookiesForSession = (tokens, names) => {
   const csrf = randomBytes(24).toString("base64url");
   return [
-  `__Host-virsapur_access=${encodeURIComponent(tokens.access_token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.max(60, Number(tokens.expires_in || 3600))}`,
-  `__Host-virsapur_refresh=${encodeURIComponent(tokens.refresh_token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`,
-  `__Host-virsapur_csrf=${encodeURIComponent(csrf)}; Path=/; Secure; SameSite=Strict; Max-Age=${Math.max(60, Number(tokens.expires_in || 3600))}`
+  `${names.access}=${encodeURIComponent(tokens.access_token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.max(60, Number(tokens.expires_in || 3600))}`,
+  `${names.refresh}=${encodeURIComponent(tokens.refresh_token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`,
+  `${names.csrf}=${encodeURIComponent(csrf)}; Path=/; Secure; SameSite=Strict; Max-Age=${Math.max(60, Number(tokens.expires_in || 3600))}`
   ];
 };
-export const clearSessionCookies = () => [
-  "__Host-virsapur_access=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
-  "__Host-virsapur_refresh=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
-  "__Host-virsapur_csrf=; Path=/; Secure; SameSite=Strict; Max-Age=0"
+const clearCookiesForSession = names => [
+  `${names.access}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+  `${names.refresh}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
+  `${names.csrf}=; Path=/; Secure; SameSite=Strict; Max-Age=0`
 ];
+export const sessionCookies = tokens => cookiesForSession(tokens, memberCookieNames);
+export const adminSessionCookies = tokens => cookiesForSession(tokens, adminCookieNames);
+export const clearSessionCookies = () => clearCookiesForSession(memberCookieNames);
+export const clearAdminSessionCookies = () => clearCookiesForSession(adminCookieNames);
 export function responseWithCookies(data, status, values) {
   const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
   for (const value of values) headers.append("set-cookie", value);
@@ -41,13 +47,13 @@ export const signUp = (email, password, fullName) => supabaseAuth("/auth/v1/sign
 export const refresh = refreshToken => supabaseAuth("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: refreshToken } });
 export const updateMemberAuth = (token, fullName) => supabaseAuth("/auth/v1/user", { method: "PUT", token, body: { data: { full_name: fullName } } });
 export async function requireMember(request) {
-  const token = cookies(request)["__Host-virsapur_access"];
+  const token = cookies(request)[memberCookieNames.access];
   if (!token) throw Object.assign(new Error("Sign in is required."), { status: 401 });
   const user = await supabaseAuth("/auth/v1/user", { token });
   return { user, token };
 }
 export async function requireAdmin(request, roles = ["owner", "editor"]) {
-  const token = cookies(request)["__Host-virsapur_access"];
+  const token = cookies(request)[adminCookieNames.access];
   if (!token) throw Object.assign(new Error("Sign in is required."), { status: 401 });
   const user = await supabaseAuth("/auth/v1/user", { token });
   const config = cmsConfig();
@@ -69,7 +75,7 @@ export function requireSameOrigin(request) {
 }
 export function requireMutationProtection(request) {
   requireSameOrigin(request);
-  const cookieToken = cookies(request)["__Host-virsapur_csrf"] || "";
+  const cookieToken = cookies(request)[adminCookieNames.csrf] || "";
   const headerToken = request.headers.get("x-virsapur-csrf") || "";
   const left = Buffer.from(cookieToken);
   const right = Buffer.from(headerToken);

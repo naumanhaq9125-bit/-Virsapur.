@@ -16,6 +16,7 @@
   let localProductionStatus = null;
   let activePublishJobId = null;
   let previewPollGeneration = 0;
+  let sessionRefreshPromise = null;
   const unsavedRecordIds = new Set();
 
   const esc = value => String(value ?? "").replace(/[&<>\"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[char]);
@@ -27,8 +28,16 @@
     if(option)option.disabled=true;
   }
   const request = async (url, options = {}) => {
-    const csrf=document.cookie.split(";").map(value=>value.trim()).find(value=>value.startsWith("__Host-virsapur_csrf="))?.split("=").slice(1).join("=");
-    const response = await fetch(url, { ...options, headers: { "content-type":"application/json", ...(options.method&&options.method!=="GET"&&csrf?{"x-virsapur-csrf":decodeURIComponent(csrf)}:{}), ...(options.headers || {}) } });
+    const send = () => {
+      const csrf=document.cookie.split(";").map(value=>value.trim()).find(value=>value.startsWith("__Host-virsapur_admin_csrf="))?.split("=").slice(1).join("=");
+      return fetch(url, { ...options, headers: { "content-type":"application/json", ...(options.method&&options.method!=="GET"&&csrf?{"x-virsapur-csrf":decodeURIComponent(csrf)}:{}), ...(options.headers || {}) } });
+    };
+    let response = await send();
+    if(isProduction&&response.status===401&&url!=="/api/auth-session"){
+      if(!sessionRefreshPromise)sessionRefreshPromise=fetch("/api/auth-session",{credentials:"same-origin",cache:"no-store"}).finally(()=>{sessionRefreshPromise=null;});
+      const renewed=await sessionRefreshPromise;
+      if(renewed.ok)response=await send();
+    }
     const result = await response.json();
     if (!response.ok) throw new Error(result.errors?.join("\n") || result.error || "Studio request failed");
     return result;

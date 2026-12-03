@@ -15,6 +15,8 @@
 
   if (new URLSearchParams(location.search).has('expired')) {
     showMessage('Your session expired. Please sign in again.');
+  } else if (new URLSearchParams(location.search).has('denied')) {
+    showMessage('This account does not have Virsapur Admin access. Sign in with an approved Admin account.');
   }
 
   form.addEventListener('submit', async event => {

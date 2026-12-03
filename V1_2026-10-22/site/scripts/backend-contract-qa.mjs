@@ -91,7 +91,7 @@ await test('admin auth/CSRF, bounded list, strict manual fields and safe errors'
   assert.equal((await denied.adminRequest(req('GET'))).status,401);
   const path='/api/admin-custom-tour-quotes?id='+quoteRow.id;
   assert.equal((await handlers.adminRequest(req('PATCH',{status:'reviewing'},path))).status,403);
-  const headers={cookie:'__Host-virsapur_csrf=offline','x-virsapur-csrf':'offline'};
+  const headers={cookie:'__Host-virsapur_admin_csrf=offline','x-virsapur-csrf':'offline'};
   assert.equal((await handlers.adminRequest(req('PATCH',{email:'rewrite@example.invalid'},path,headers))).status,422);
   assert.equal((await handlers.adminRequest(req('PATCH',{status:'quoted',quotedAmount:15000,quoteCurrency:'PKR',internalNotes:'Manual review'},path,headers))).status,200);
   assert.equal(quoteRow.updated_by,'offline-admin');assert.equal(quoteRow.status,'quoted');
