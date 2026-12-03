@@ -1,2 +1,2 @@
-import { clearAdminSessionCookies, handleError, productionCmsUnavailable, requireMutationProtection, responseWithCookies } from "../../api/_lib/http.js";
-export default { async fetch(request) { const unavailable = productionCmsUnavailable(); if (unavailable) return unavailable; try { requireMutationProtection(request); return responseWithCookies({ ok: true }, 200, clearAdminSessionCookies()); } catch (error) { return handleError(error); } } };
+import { clearAdminSessionCookies, handleError, json, productionCmsUnavailable, requireSameOrigin, responseWithCookies } from "../../api/_lib/http.js";
+export default { async fetch(request) { const unavailable = productionCmsUnavailable(); if (unavailable) return unavailable; if (request.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405); try { requireSameOrigin(request); return responseWithCookies({ ok: true }, 200, clearAdminSessionCookies()); } catch (error) { return handleError(error); } } };

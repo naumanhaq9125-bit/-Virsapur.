@@ -93,7 +93,16 @@ try {
   const validAdminCsrf = request("/api/auth-logout", both, "POST", {});
   validAdminCsrf.headers.set("x-virsapur-csrf", "admin-csrf");
   const adminLogoutResponse = await adminLogout.fetch(validAdminCsrf);
+  assert.equal(adminLogoutResponse.status, 200);
   assert.deepEqual(setCookieNames(adminLogoutResponse), Object.values(adminCookieNames));
+  assert.ok(adminLogoutResponse.headers.getSetCookie().every(value => value.includes("Max-Age=0")));
+  const expiredCsrfLogout = await adminLogout.fetch(request("/api/auth-logout", cookieHeader(memberCookies, `${adminCookieNames.refresh}=admin-refresh`), "POST", {}));
+  assert.equal(expiredCsrfLogout.status, 200);
+  assert.deepEqual(setCookieNames(expiredCsrfLogout), Object.values(adminCookieNames));
+  const crossOriginLogout = request("/api/auth-logout", both, "POST", {});
+  crossOriginLogout.headers.set("origin", "https://attacker.example");
+  assert.equal((await adminLogout.fetch(crossOriginLogout)).status, 403);
+  assert.equal((await adminLogout.fetch(request("/api/auth-logout", both))).status, 405);
   const memberLogoutResponse = await memberLogout.fetch(request("/api/auth/logout", both, "POST", {}));
   assert.deepEqual(setCookieNames(memberLogoutResponse), Object.values(memberCookieNames));
   console.log("Hosted Admin and member sessions remain separate; Admin page and mutation checks enforce the Admin role.");

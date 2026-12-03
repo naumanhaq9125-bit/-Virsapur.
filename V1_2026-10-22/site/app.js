@@ -263,7 +263,7 @@
   const $ = id => document.getElementById(id);
   const authRequest = async (path,payload) => { const response=await fetch(path,{method:payload?(path==='/api/auth/profile'?'PATCH':'POST'):'GET',credentials:'same-origin',cache:'no-store',headers:payload?{'content-type':'application/json'}:{},...(payload?{body:JSON.stringify(payload)}:{})});const result=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(Error(result.error||'The account service could not complete that request.'),{status:response.status});return result; };
   const memberPlacesRequest = async (method='GET',payload) => { const response=await fetch('/api/member/places',{method,credentials:'same-origin',cache:'no-store',headers:payload?{'content-type':'application/json'}:{},...(payload?{body:JSON.stringify(payload)}:{})});const result=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(Error(result.error||'Your saved places could not be updated.'),{status:response.status});return result; };
-  const signOut = async redirect => {try{await authRequest('/api/auth/logout',{});}finally{window.location.assign(redirect||'/');}};
+  const signOut = async (redirect,button) => {if(button){button.disabled=true;button.textContent='Signing out…';}try{await authRequest('/api/auth/logout',{});window.location.assign(redirect||'/');}catch(error){if(button){button.disabled=false;button.textContent='Sign out';}window.alert(error.message);}};
 
   /* ---------- validation rules ---------- */
   const validators = {
@@ -616,7 +616,7 @@
       form.addEventListener('submit',async e=>{e.preventDefault();const nextName=form.elements.fullName.value.trim(),message=profileDashboard.querySelector('[data-profile-message]');try{const result=await authRequest('/api/auth/profile',{fullName:nextName});Object.assign(session,result.user);form.elements.fullName.value=result.user.fullName;profileDashboard.querySelector('[data-profile-greeting]').textContent=result.user.fullName.split(' ')[0];message.textContent='Your details have been saved to your account.';}catch(error){message.textContent=error.message;}});
     }
   }
-  document.querySelectorAll('[data-profile-logout]').forEach(button=>button.addEventListener('click',()=>signOut(button.dataset.homeUrl||'/')));
+  document.querySelectorAll('[data-profile-logout]').forEach(button=>button.addEventListener('click',()=>signOut(button.dataset.homeUrl||'/',button)));
   document.querySelectorAll('[data-place-action]').forEach(button=>{
     const listType=button.dataset.placeAction,placeId=button.dataset.placeId;
     let saved=false,ready=!session;
@@ -656,7 +656,7 @@
 
     /* Sign out */
     const signOutBtn = userPill.querySelector('.is-signout');
-    signOutBtn?.addEventListener('click', () => signOut(signOutBtn.dataset.homeUrl||'/'));
+    signOutBtn?.addEventListener('click', () => signOut(signOutBtn.dataset.homeUrl||'/',signOutBtn));
   } else if (!session && userPill) {
     userPill.style.display = 'none';
   }

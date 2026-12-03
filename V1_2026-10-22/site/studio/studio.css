@@ -22,6 +22,8 @@
 .official-trip-form .trip-schedule-fields>.field-grid{min-width:0;gap:16px 20px}
 .official-trip-form .trip-cover-image-field{margin-top:18px;padding-top:18px;border-top:1px solid #ded4c6}
 .official-trip-form .trip-cover-image-field p{margin:0;color:#6f6d70;font-size:.78rem;line-height:1.55;font-weight:400}
+.official-trip-form .trip-photo-upload{display:grid;gap:14px;padding:16px;border:1px solid #ded4c6;border-radius:6px;background:#fff}
+.official-trip-form .trip-photo-upload[hidden]{display:none}
 .official-trip-form .trip-cover-image-field input[type="checkbox"]{width:auto;justify-self:start}
 .official-trip-form .trip-schedule-fields label{min-width:0}
 .official-trip-form .trip-optional-details{margin-top:18px;background:#fff}

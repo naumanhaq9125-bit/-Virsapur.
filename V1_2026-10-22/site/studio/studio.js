@@ -189,14 +189,15 @@
   }
   function tripCoverImageField(item,data){
     const options=(data.media||[]).filter(media=>media.productionCleared===true).map(media=>`<option value="${esc(media.id)}">${esc(media.caption||media.alt||media.id)}</option>`).join("");
-    return `<div class="field-grid trip-cover-image-field"><label class="wide">Trip photo for the card and detail page<select name="tripCoverImage"><option value="">Use the first destination’s photo automatically</option><option value="__keep">Keep the current cover photo</option>${options}</select></label><p class="wide">Choose an approved Media photo, or upload your own photograph below. Uploads are saved to the Media library when you save the trip.</p><label class="wide">Upload your own trip photo<input type="file" name="tripPhotoFile" accept="image/jpeg,image/png,image/webp"></label><label class="wide">Photo description for accessibility<input name="tripPhotoAlt" maxlength="300" placeholder="Describe what the photograph shows"></label><label class="wide">Photographer / credit<input name="tripPhotoCredit" maxlength="200" placeholder="Name to credit on the site"></label><label class="wide"><input type="checkbox" name="tripPhotoRights"> I own this photograph or have written permission to publish it on Virsapur.</label><p class="wide" data-trip-photo-status role="status"></p></div>`;
+    return `<div class="field-grid trip-cover-image-field"><label class="wide">Trip photo for the card and detail page<select name="tripCoverImage"><option value="">Use the first destination’s photo automatically</option><option value="__keep">Keep the current cover photo</option>${options}<option value="__upload">Upload your own photo…</option></select></label><div class="wide trip-photo-upload" data-trip-photo-upload hidden><p>Choose a JPG, PNG or WebP photograph. It will be added to the Media library when you save the trip.</p><label>Photo file<input type="file" name="tripPhotoFile" accept="image/jpeg,image/png,image/webp"></label><label>Photo description<input name="tripPhotoAlt" maxlength="300" placeholder="Describe what the photograph shows"></label><label><input type="checkbox" name="tripPhotoRights"> I own this photograph or have written permission to publish it on Virsapur.</label><p data-trip-photo-status role="status"></p></div></div>`;
   }
   async function uploadTripPhoto(form){
+    if(form.elements.tripCoverImage.value!=="__upload")return;
     const file=form.elements.tripPhotoFile?.files?.[0];
-    if(!file)return;
+    if(!file)throw Error("Choose a photo file to upload, or select another trip photo option.");
     if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Choose a JPG, PNG or WebP trip photo.");
-    const alt=form.elements.tripPhotoAlt.value.trim(),credit=form.elements.tripPhotoCredit.value.trim();
-    if(!alt||!credit||!form.elements.tripPhotoRights.checked)throw Error("Add a photo description and credit, then confirm you have permission to publish the photograph.");
+    const alt=form.elements.tripPhotoAlt.value.trim();
+    if(!alt||!form.elements.tripPhotoRights.checked)throw Error("Add a photo description and confirm you have permission to publish the photograph.");
     const status=form.querySelector("[data-trip-photo-status]");status.textContent="Processing and uploading the trip photo…";
     let upload=file;
     if(typeof createImageBitmap==="function"){
@@ -209,7 +210,7 @@
     if(!upload||upload.size>2_800_000)throw Error("This photograph is too large to upload. Choose one under 3 MB or resize it first.");
     const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Could not read the trip photo."));reader.readAsDataURL(upload);});
     const uploadName=upload.type==="image/webp"?file.name.replace(/\.[^.]+$/,".webp"):file.name;
-    const result=await request("/api/media",{method:"POST",body:JSON.stringify({name:uploadName,mime:upload.type,data:encoded,alt,credit,tripPhotoOwned:true})});
+    const result=await request("/api/media",{method:"POST",body:JSON.stringify({name:uploadName,mime:upload.type,data:encoded,alt,tripPhotoOwned:true})});
     data.media=[result.item,...(data.media||[])];
     const option=document.createElement("option");option.value=result.item.id;option.textContent=alt;form.elements.tripCoverImage.append(option);form.elements.tripCoverImage.value=result.item.id;
     form.elements.tripPhotoFile.value="";status.textContent="Photo uploaded. Save the trip, then publish its changes to show the photo on the public site.";
@@ -236,6 +237,10 @@
     for(const [name,value] of Object.entries(fields)){const input=form.elements[name];if(input)input.value=typeof value==="string"||typeof value==="number"?value:"";}
     restrictDirectPublishing(form.elements.status,item.status);
     if(type==="events"){form.elements.start.value=String(item.start||"").slice(0,16);form.elements.end.value=String(item.end||"").slice(0,16);form.elements.registrationState.value=item.registrationState||"draft";form.elements.scheduleType.value=item.scheduleType||"heritage-trip";const cover=form.elements.tripCoverImage;if(cover){const src=typeof item.image==="string"?item.image:item.image?.src||"";const current=(data.media||[]).find(media=>media.id===item.image?.mediaId||media.src===src);const generic=!src||/(?:^|\/)hero-badshahi(?:-\d+)?\.(?:jpg|jpeg|webp|png)$/i.test(src);cover.value=current?.id||(!generic?"__keep":"");}const optional=form.querySelector(".trip-optional-details");if(optional&&[item.officialTrip?.transportation,item.officialTrip?.tripType,item.officialTrip?.travelPace,item.officialTrip?.budget,item.officialTrip?.travelerCount].some(value=>value!==null&&value!==undefined&&value!==""))optional.open=true;}
+    if(type==="events"){
+      const cover=form.elements.tripCoverImage,upload=form.querySelector("[data-trip-photo-upload]");
+      if(cover&&upload){const sync=()=>{upload.hidden=cover.value!=="__upload";};cover.addEventListener("change",sync);sync();}
+    }
     renderBlockEditor(form,item.body);
     if(window.VirsapurLocalEditor)window.VirsapurLocalEditor.metadata(form,type,item,data);
     if(window.VirsapurRelationshipEditor)window.VirsapurRelationshipEditor(form,type,item,data);
@@ -478,7 +483,7 @@
   function render(){panel.replaceChildren();if(view==="dashboard")dashboard();else if(["stories","projects","programmes","events"].includes(view))recordsView(view);else if(view==="archiveCategories")archiveCategoriesView();else if(view==="collaborators")collaboratorsView();else if(view==="homepage")homepageView();else if(view==="heritagePlaces")heritagePlacesView();else if(view==="people")simpleCollection("people","People");else if(view==="testimonials")simpleCollection("testimonials","Testimonials");else if(view==="media")mediaView();else if(view==="navigation")navigationView();else if(view==="site")siteView(false);else if(view==="seo")siteView(true);else if(view==="orders")ordersView();else if(view==="tripBookings")tripBookingsView();else if(view==="quotes")quotesView();else if(view==="preview")previewView();attachGlobalPublish();syncNav();}
   document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>{if(window.VirsapurLocalEditor&&!window.VirsapurLocalEditor.canLeave(panel))return;view=button.dataset.view;selected=null;render();document.querySelector("#workspace").focus();}));
   document.querySelector("[data-local-publish]")?.addEventListener("click",publishLocalProduction);
-  document.querySelector("[data-logout]").addEventListener("click",async()=>{await request("/api/auth-logout",{method:"POST",body:"{}"});location.replace("/admin/login/");});
+  document.querySelector("[data-logout]").addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;button.textContent="Signing out…";try{await request("/api/auth-logout",{method:"POST",body:"{}"});location.replace("/admin/login/");}catch(error){button.disabled=false;button.textContent="Sign out";saveState.textContent=`Sign out failed: ${error.message}`;}});
   if(isProduction)setInterval(pollPublishStatus,15000);
   load().catch(error=>panel.innerHTML=`<p class="notice">Studio could not load: ${esc(error.message)}</p>`);
 })();
