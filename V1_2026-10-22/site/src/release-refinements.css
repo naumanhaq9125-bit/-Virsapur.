@@ -294,6 +294,7 @@
 .auth-form-panel .auth-form .auth-field>label,.auth-form-panel .overline,.auth-forgot{color:var(--terracotta)}
 .auth-submit{min-height:44px;background:var(--terracotta);font:700 12px/1.2 var(--sans);letter-spacing:.06em}
 .auth-submit:hover{background:#9d5d42}
+.auth-admin-access{color:#74706e;font:400 12px var(--sans)}
 .profile-shell input[type="search"],input[type="search"]{padding-left:42px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b46d4e' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.5'/%3E%3Cpath d='m16 16 4.2 4.2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:14px center;background-size:17px 17px}
 input[type="search"]::-webkit-search-decoration{display:none}
 .profile-search-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:none}

@@ -280,12 +280,7 @@ await writeRoute('/tours/custom',tourPages.custom(),{type:'tour-builder'});
 /* ---- Auth pages ---- */
 function authEyeIcons(){return `<svg class="icon-eye-show" viewBox="0 0 20 20" aria-hidden="true" focusable="false" width="18" height="18"><path fill="currentColor" d="M10 4C5.5 4 2 10 2 10s3.5 6 8 6 8-6 8-6-3.5-6-8-6zm0 10a4 4 0 110-8 4 4 0 010 8zm0-6.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg><svg class="icon-eye-hide" viewBox="0 0 20 20" aria-hidden="true" focusable="false" width="18" height="18" style="display:none"><path fill="currentColor" d="M3.28 2.22a.75.75 0 00-1.06 1.06l2.1 2.1A9.15 9.15 0 002 10s3.5 6 8 6a8.3 8.3 0 004.4-1.28l2.32 2.32a.75.75 0 001.06-1.06L3.28 2.22zm5.19 5.19L12 10.94A2.5 2.5 0 008.47 7.4zM10 4c4.5 0 8 6 8 6a9.6 9.6 0 01-1.98 2.6l-1.07-1.07A6.3 6.3 0 0016 10s-2.5-4-6-4a5.6 5.6 0 00-1.78.3L6.98 5.07A8.3 8.3 0 0110 4zm1.53 8.47L13 14a2.5 2.5 0 01-3.47-3.47l2 2z"/></svg>`;}
 function authHeroImage(route){return picture(route,{src:"assets/hero-badshahi.jpg",optimizedStem:"hero-badshahi",width:1918,height:1080,alt:"Badshahi Mosque courtyard, Lahore"},{eager:true,sizes:"50vw"});}
-
-function loginPage(){
-  const route="/login";
-  const redirectAttr=`data-redirect="${href(route,"/profile")}"`;
-  const main=`<div class="auth-page">
-  <div class="auth-visual">
+function authLoginVisual(route){return `<div class="auth-visual">
     ${authHeroImage(route)}
     <div class="auth-visual-overlay"></div>
     <div class="auth-visual-copy">
@@ -293,7 +288,13 @@ function loginPage(){
       <h2>Continue your cultural journey.</h2>
       <p>Sign in to access your saved itineraries, discover new stories, and explore Pakistan's rich heritage.</p>
     </div>
-  </div>
+  </div>`;}
+
+function loginPage(){
+  const route="/login";
+  const redirectAttr=`data-redirect="${href(route,"/profile")}"`;
+  const main=`<div class="auth-page">
+  ${authLoginVisual(route)}
   <div class="auth-form-panel">
     <div class="auth-form-inner">
       <p class="overline">Sign in</p>
@@ -325,6 +326,38 @@ function loginPage(){
   </div>
 </div>`;
   return shell({route,active:"login",title:"Sign In | Virsapur",description:"Sign in to your Virsapur account to access your heritage itineraries and preferences.",main,status:"published",schema:[]});
+}
+
+function adminLoginPage(){
+  const route="/admin/login";
+  const main=`<div class="auth-page">
+  ${authLoginVisual(route)}
+  <div class="auth-form-panel">
+    <div class="auth-form-inner">
+      <p class="overline">Sign in</p>
+      <h1>Admin sign in</h1>
+      <p class="auth-tagline">Use an approved owner or editor account to manage Virsapur.</p>
+      <div class="auth-status" data-login-message role="alert" aria-live="polite"></div>
+      <form class="auth-form" data-login>
+        <div class="auth-field">
+          <label for="admin-login-email">Email address</label>
+          <input id="admin-login-email" name="email" type="email" autocomplete="username" inputmode="email" required placeholder="you@example.com">
+        </div>
+        <div class="auth-field">
+          <label for="admin-login-password">Password</label>
+          <div class="auth-input-wrap">
+            <input id="admin-login-password" name="password" type="password" autocomplete="current-password" required placeholder="Your password">
+            <button type="button" class="auth-password-toggle" aria-label="Show password">${authEyeIcons()}</button>
+          </div>
+        </div>
+        <div class="auth-login-options"><span class="auth-admin-access">Owner and editor access</span><a class="auth-forgot" href="mailto:${esc(site.email)}?subject=Password%20reset">Forgot password?</a></div>
+        <button class="auth-submit" type="submit"><span class="auth-submit-label">Sign in</span><span class="auth-submit-spinner" aria-hidden="true"></span></button>
+      </form>
+      <p class="auth-switch">Looking for member access? <a href="${href(route,"/login")}">Member sign in</a> or <a href="${href(route,"/signup")}">create an account</a>. Admin access is granted separately.</p>
+    </div>
+  </div>
+</div><script src="/admin/login.js" defer></script>`;
+  return shell({route,title:"Admin Sign In | Virsapur",description:"Sign in with an approved owner or editor account.",main,status:"private",schema:[]});
 }
 
 function signupPage(){
@@ -433,7 +466,7 @@ const baseCss=await readFile(join(root,"styles.css"),"utf8"); const platformCss=
 if(!studioMode && isProductionCmsEnabled()){
   await mkdir(join(outputRoot,"admin","login"),{recursive:true});
   const adminHtml=(await readFile(join(root,"studio","index.html"),"utf8")).replace(/href="studio\.css(?:\?[^\"]*)?"/,'href="/admin/admin.css"').replace(/src="studio\.js(?:\?[^\"]*)?"/,'src="/admin/admin.js"').replace('data-preview-link href="/preview/"','data-preview-link href="../index.html"').replace('data-site-link href="/production/"','data-site-link href="../index.html"').replace('data-site-link href="/"','data-site-link href="../index.html"');
-  const loginHtml=(await readFile(join(root,"studio","login.html"),"utf8")).replace('href="../studio.css"','href="/admin/admin.css"').replace('src="../login.js"','src="/admin/login.js"');
+  const loginHtml=adminLoginPage();
   await writeFile(join(outputRoot,"admin","index.html"),adminHtml);
   await cp(join(root,"studio","studio.css"),join(outputRoot,"admin","admin.css"));
   await cp(join(root,"studio","studio.js"),join(outputRoot,"admin","admin.js"));

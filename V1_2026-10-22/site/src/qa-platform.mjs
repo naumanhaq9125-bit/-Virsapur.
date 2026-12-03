@@ -19,9 +19,9 @@ for(const file of htmlFiles){
   const map=/data-heritage-map/.test(html);if(map!==(route==="/"||route==="/heritage-map"))errors.push(`${route}: map loading scope changed`);
 }
 if(mode==="production"&&files.includes(join(output,"admin","index.html"))){
-  for(const [page,route,assets] of [["admin/index.html","/admin",["admin.css","admin.js"]],["admin/login/index.html","/admin/login",["admin.css","login.js"]]]){
+  for(const [page,route,assets] of [["admin/index.html","/admin",["admin.css","admin.js"]],["admin/login/index.html","/admin/login",["styles.css","login.js"]]]){
     const html=await readFile(join(output,page),"utf8");
-    for(const asset of assets){const ref=html.match(new RegExp(`(?:href|src)="([^\"]*${asset.replace('.', '\\.')}[^\"]*)"`))?.[1];if(!ref||new URL(ref,`https://virsapur.invalid${route}`).pathname!==`/admin/${asset}`)errors.push(`${route}: ${asset} must resolve under /admin/ with clean URLs`);}
+    for(const asset of assets){const ref=html.match(new RegExp(`(?:href|src)="([^\"]*${asset.replace('.', '\\.')}[^\"]*)"`))?.[1];const expected=asset==="styles.css"?"/styles.css":`/admin/${asset}`;if(!ref||new URL(ref,`https://virsapur.invalid${route}`).pathname!==expected)errors.push(`${route}: ${asset} must resolve to ${expected} with clean URLs`);}
   }
   const adminJs=await readFile(join(output,"admin","admin.js"),"utf8");
   if(!adminJs.includes('isProduction ? `/admin/${file}` : file'))errors.push('/admin: dynamic editor scripts must load from /admin/');
