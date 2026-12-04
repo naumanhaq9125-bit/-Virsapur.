@@ -340,3 +340,29 @@ input[type="search"]::-webkit-search-decoration{display:none}
   .profile-search-actions button{overflow-wrap:anywhere}
   .member-trip-card,.saved-article-card,.trip-selected-item,.trip-search-result{min-width:0;max-width:100%}
 }
+
+@media(max-width:760px){
+  .profile-sidebar{padding:16px 14px 18px;overflow:hidden}
+  .profile-brand{display:block;width:max-content;max-width:70%;padding:4px 2px 16px}
+  .profile-sidebar nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;overflow:visible;margin:0;padding:0}
+  .profile-sidebar nav a{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;width:100%;min-width:0;padding:10px 8px;white-space:normal}
+  .profile-nav-label{overflow-wrap:anywhere}
+  .profile-signout{position:static;width:100%;margin:10px 0 0;padding:10px 8px}
+  .profile-header-actions{display:grid;grid-template-columns:1fr;width:100%;gap:8px}
+  .profile-header-actions .button{width:100%;min-width:0}
+  .profile-place-card{display:flex;flex-direction:column;align-items:stretch;width:100%;gap:12px}
+  .profile-place-card>a{width:100%;min-width:0}
+  .profile-place-card button{display:flex;width:100%;min-width:0;align-self:stretch;justify-content:center}
+  .trip-wizard{width:100%;max-width:100%;min-width:0;padding:16px;overflow:hidden}
+  .trip-step-nav{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:20px}
+  .trip-step-nav button{width:100%;min-width:0;padding:10px;white-space:normal}
+  .trip-phase-heading h2{font-size:clamp(26px,8vw,32px);overflow-wrap:anywhere}
+  .trip-form-grid,.trip-review-grid{grid-template-columns:minmax(0,1fr);min-width:0}
+  .trip-wizard-actions{display:grid;grid-template-columns:1fr;gap:8px;align-items:stretch}
+  .trip-wizard-actions>*{width:100%;min-width:0}
+  .trip-wizard-actions .button{width:100%;white-space:normal}
+  .trip-selected-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+  .trip-selected-copy,.trip-day-label,.trip-order-actions{min-width:0}
+  .trip-selected-item .trip-day-label,.trip-selected-item .trip-order-actions,.trip-selected-item .trip-remove-stop{grid-column:2;width:100%}
+  .trip-day-label select,.trip-order-actions button,.trip-remove-stop{width:100%;min-width:0}
+}
