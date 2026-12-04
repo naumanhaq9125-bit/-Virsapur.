@@ -142,6 +142,21 @@
   .profile-shell .profile-section-heading>span{grid-column:2;justify-self:end}
 }
 
+/* Keep the member dashboard inside narrow phone viewports. */
+@media(max-width:760px){
+  .profile-shell,.profile-main,.profile-topbar,.profile-overview,.profile-section,.profile-section-heading,.profile-header-actions{max-width:100%;min-width:0;box-sizing:border-box}
+  .profile-shell{width:100%;overflow-x:hidden}
+  .profile-main{width:auto;margin:0;padding:26px 16px 40px;overflow:hidden}
+  .profile-topbar{display:flex;flex-direction:column;align-items:stretch;gap:16px}
+  .profile-topbar h1{max-width:100%;font-size:clamp(32px,10vw,44px);overflow-wrap:anywhere}
+  .profile-header-actions{display:flex;width:100%;align-items:stretch}
+  .profile-header-actions .button{max-width:100%;white-space:normal;text-align:center}
+  .profile-overview{margin-top:24px;padding:18px}
+  .profile-overview>p{overflow-wrap:anywhere}
+  .profile-stats{width:100%;grid-template-columns:1fr}
+  .profile-stats a{min-width:0}
+}
+
 /* Custom trip planner and saved journeys */
 .profile-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .trip-page-intro{max-width:740px;margin:18px 0 28px;color:#706b67;line-height:1.65}
