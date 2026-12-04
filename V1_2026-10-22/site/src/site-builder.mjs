@@ -204,7 +204,7 @@ function renderBody(blocks,route="/"){if(typeof blocks==="string")return `<p>${e
 }).join("");}
 function officialTripPath(item){return `/trips/${item.slug||item.id}`;}
 function eventSchema(event){return {"@type":"Event",name:event.title,startDate:event.start,endDate:event.end,eventStatus:"https://schema.org/EventScheduled",location:{"@type":"Place",name:event.location},organizer:{"@type":"Organization",name:site.name,url:siteOrigin},isAccessibleForFree:event.commerce?.amount===0,description:event.summary,url:canonical(event.scheduleType==='heritage-trip'?officialTripPath(event):`/whats-on#${event.slug}`)};}
-function eventCard(route,item,{enquiryOnly=false}={}){
+function eventCard(route,item,{enquiryOnly=false}={}){if(!studioMode&&!isCurrentSchedule(item))return "";
   const start=new Date(item.start||''),validStart=Number.isFinite(start.getTime()),official=item.scheduleType==='heritage-trip';
   const day=validStart?start.toLocaleDateString('en-PK',{day:'2-digit'}):'—',month=validStart?start.toLocaleDateString('en-PK',{month:'short'}).toUpperCase():'TBA',time=validStart?start.toLocaleTimeString('en-PK',{hour:'numeric',minute:'2-digit'}):'Time to be confirmed';
   const itinerary=(item.relatedHeritageIds||[]).map(id=>heritagePlaces.find(place=>place.id===id)).filter(Boolean);
