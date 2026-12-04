@@ -2,7 +2,8 @@
 export const BRAND_MEDIA = new Set(['assets/logo_full_slate.png','assets/logo_full_white.png']);
 export function isLocalAsset(value) { return typeof value==='string' && /^assets\/[a-z0-9_./ -]+$/i.test(value) && !value.split('/').includes('..'); }
 export function rightsCleared(record) { return !!record && record.productionCleared===true && !!(record.license||record.licence||record.imageLicense) && /^https?:\/\//.test(record.sourceUrl||record.imageSourceUrl||'') && !!(record.creator||record.credit||record.imageCredit); }
-const safePaths=item=>isLocalAsset(item.src) && (item.optimizedStem===undefined||typeof item.optimizedStem==='string'&&/^[a-z0-9_-]+$/i.test(item.optimizedStem)) && (!item.derivatives||typeof item.derivatives==='object'&&!Array.isArray(item.derivatives)&&Object.values(item.derivatives).every(isLocalAsset));
+const safePath=value=>isLocalAsset(value)||typeof value==='string'&&/^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/[a-z0-9_-]+\/[a-z0-9_./-]+$/i.test(value);
+const safePaths=item=>safePath(item.src) && (item.optimizedStem===undefined||typeof item.optimizedStem==='string'&&/^[a-z0-9_-]+$/i.test(item.optimizedStem)) && (!item.derivatives||typeof item.derivatives==='object'&&!Array.isArray(item.derivatives)&&Object.values(item.derivatives).every(safePath));
 export function createMediaPolicy({media=[],overrides={},preview=false,defaultImage=null}) {
   const byId=new Map(media.map(item=>[item.id,item]));
   const forPlace=new Map();

@@ -9,6 +9,10 @@ async function upload(config, path, bytes, contentType) {
   const response = await fetch(`${config.supabaseUrl}/storage/v1/object/${config.privateStorageBucket}/${path}`, { method: "POST", headers: { apikey: config.supabaseSecretKey, authorization: `Bearer ${config.supabaseSecretKey}`, "content-type": contentType, "cache-control": "private, max-age=0", "x-upsert": "false" }, body: bytes });
   if (!response.ok) { const result = await response.json().catch(() => ({})); throw new Error(result.message || `Storage upload failed (${response.status}).`); }
 }
+async function uploadPublic(config, path, bytes) {
+  const response = await fetch(`${config.supabaseUrl}/storage/v1/object/${config.publicStorageBucket}/${path}`, { method: "POST", headers: { apikey: config.supabaseSecretKey, authorization: `Bearer ${config.supabaseSecretKey}`, "content-type": "image/webp", "cache-control": "public, max-age=31536000, immutable", "x-upsert": "false" }, body: bytes });
+  if (!response.ok) { const result = await response.json().catch(() => ({})); throw new Error(result.message || `Public media upload failed (${response.status}).`); }
+}
 
 export default { async fetch(request) {
   const unavailable = productionCmsUnavailable(); if (unavailable) return unavailable;
@@ -20,7 +24,6 @@ export default { async fetch(request) {
     const { default: sharp } = await import("sharp");
     const payload = await request.json();
     const tripPhotoOwned = payload.tripPhotoOwned === true;
-    if (tripPhotoOwned && !String(payload.alt || "").trim()) return json({ ok: false, error: "Add a photo description before uploading a trip photo." }, 422);
     const mime = String(payload.mime || "").toLowerCase();
     const extension = allowed.get(mime);
     if (!extension) return json({ ok: false, error: "Upload a JPG, PNG, or WebP image." }, 415);
@@ -36,8 +39,9 @@ export default { async fetch(request) {
     const small = await image.clone().resize({ width: 640, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
     const large = await image.clone().resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
     const config = cmsConfig();
-    await Promise.all([upload(config, originalPath, bytes, mime), upload(config, derivative640, small, "image/webp"), upload(config, derivative1280, large, "image/webp")]);
-    const item = { id, type: "image", status: "draft", src: null, derivatives: null, storage: { visibility: "private", bucket: config.privateStorageBucket, originalPath, derivativePaths: [derivative640, derivative1280] }, width: meta.width, height: meta.height, alt: payload.alt || "", caption: payload.caption || "", credit: tripPhotoOwned ? "Photo provided by Virsapur" : payload.credit || "", ...(tripPhotoOwned ? { license: "Photograph submitted with permission for Virsapur publication", sourceUrl: `${config.supabaseUrl}/storage/v1/object/authenticated/${config.privateStorageBucket}/${originalPath}`, approvedUsage: "Virsapur official trip pages", productionCleared: true } : {}), focalX: Number(payload.focalX ?? 50), focalY: Number(payload.focalY ?? 50), createdAt: new Date().toISOString(), createdBy: session.user.id };
+    await Promise.all([upload(config, originalPath, bytes, mime), uploadPublic(config, derivative640, small), uploadPublic(config, derivative1280, large)]);
+    const publicBase = `${config.supabaseUrl}/storage/v1/object/public/${config.publicStorageBucket}`;
+    const item = { id, type: "image", status: "draft", src: `${publicBase}/${derivative1280}`, derivatives: { webp640: `${publicBase}/${derivative640}`, webp1280: `${publicBase}/${derivative1280}` }, storage: { visibility: "public", bucket: config.publicStorageBucket, originalBucket: config.privateStorageBucket, originalPath, derivativePaths: [derivative640, derivative1280] }, width: meta.width, height: meta.height, alt: payload.alt || "Trip photograph", caption: payload.caption || "", credit: tripPhotoOwned ? "Photo provided by Virsapur" : payload.credit || "", ...(tripPhotoOwned ? { license: "Photograph submitted with permission for Virsapur publication", sourceUrl: `${config.supabaseUrl}/storage/v1/object/authenticated/${config.privateStorageBucket}/${originalPath}`, approvedUsage: "Virsapur official trip pages", productionCleared: true } : {}), focalX: Number(payload.focalX ?? 50), focalY: Number(payload.focalY ?? 50), createdAt: new Date().toISOString(), createdBy: session.user.id };
     const provider = createSupabaseProvider();
     const content = await provider.loadAll();
     await provider.save("media", [item, ...(content.media || [])], session.user.id);

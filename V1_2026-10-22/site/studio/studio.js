@@ -189,15 +189,15 @@
   }
   function tripCoverImageField(item,data){
     const options=(data.media||[]).filter(media=>media.productionCleared===true).map(media=>`<option value="${esc(media.id)}">${esc(media.caption||media.alt||media.id)}</option>`).join("");
-    return `<div class="field-grid trip-cover-image-field"><label class="wide">Trip photo for the card and detail page<select name="tripCoverImage"><option value="">Use the first destination’s photo automatically</option><option value="__keep">Keep the current cover photo</option>${options}<option value="__upload">Upload your own photo…</option></select></label><div class="wide trip-photo-upload" data-trip-photo-upload hidden><p>Choose a JPG, PNG or WebP photograph. It will be added to the Media library when you save the trip.</p><label>Photo file<input type="file" name="tripPhotoFile" accept="image/jpeg,image/png,image/webp"></label><label>Photo description<input name="tripPhotoAlt" maxlength="300" placeholder="Describe what the photograph shows"></label><label><input type="checkbox" name="tripPhotoRights"> I own this photograph or have written permission to publish it on Virsapur.</label><p data-trip-photo-status role="status"></p></div></div>`;
+    return `<div class="field-grid trip-cover-image-field"><label class="wide">Trip photo for the card and detail page<select name="tripCoverImage"><option value="">Use the first destination’s photo automatically</option><option value="__keep">Keep the current cover photo</option>${options}<option value="__upload">Upload your own photo…</option></select></label><div class="wide trip-photo-upload" data-trip-photo-upload hidden><p>Choose a JPG, PNG or WebP photograph. It will be added to the Media library when you save the trip.</p><label>Photo file<input type="file" name="tripPhotoFile" accept="image/jpeg,image/png,image/webp"></label><label><input type="checkbox" name="tripPhotoRights"> I own this photograph or have written permission to publish it on Virsapur.</label><p data-trip-photo-status role="status"></p></div></div>`;
   }
   async function uploadTripPhoto(form){
     if(form.elements.tripCoverImage.value!=="__upload")return;
     const file=form.elements.tripPhotoFile?.files?.[0];
     if(!file)throw Error("Choose a photo file to upload, or select another trip photo option.");
     if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Choose a JPG, PNG or WebP trip photo.");
-    const alt=form.elements.tripPhotoAlt.value.trim();
-    if(!alt||!form.elements.tripPhotoRights.checked)throw Error("Add a photo description and confirm you have permission to publish the photograph.");
+    const alt="Trip photograph";
+    if(!form.elements.tripPhotoRights.checked)throw Error("Confirm you have permission to publish the photograph.");
     const status=form.querySelector("[data-trip-photo-status]");status.textContent="Processing and uploading the trip photo…";
     let upload=file;
     if(typeof createImageBitmap==="function"){
@@ -212,7 +212,7 @@
     const uploadName=upload.type==="image/webp"?file.name.replace(/\.[^.]+$/,".webp"):file.name;
     const result=await request("/api/media",{method:"POST",body:JSON.stringify({name:uploadName,mime:upload.type,data:encoded,alt,tripPhotoOwned:true})});
     data.media=[result.item,...(data.media||[])];
-    const option=document.createElement("option");option.value=result.item.id;option.textContent=alt;form.elements.tripCoverImage.append(option);form.elements.tripCoverImage.value=result.item.id;
+    const option=document.createElement("option");option.value=result.item.id;option.textContent="Uploaded trip photo";form.elements.tripCoverImage.append(option);form.elements.tripCoverImage.value=result.item.id;
     form.elements.tripPhotoFile.value="";status.textContent="Photo uploaded. Save the trip, then publish its changes to show the photo on the public site.";
   }
   function officialTripFields(item,data){

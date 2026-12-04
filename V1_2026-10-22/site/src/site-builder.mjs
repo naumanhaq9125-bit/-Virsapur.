@@ -88,7 +88,7 @@ const esc = (value = "") => String(value).replace(/[&<>\"]/g, char => ({ "&": "&
 const depth = route => route.split("/").filter(Boolean).length;
 const prefix = route => "../".repeat(depth(route));
 const href = routeHref;
-const asset = (route, path) => `${prefix(route)}${path}`;
+const asset = (route, path) => /^https?:\/\//i.test(String(path||"")) ? path : `${prefix(route)}${path}`;
 const canonical = route => `${siteOrigin || "http://127.0.0.1:4173"}${route === "/" ? "/" : route}`;
 const phoneHref = String(site.phone || "").replace(/[^+\d]/g, "");
 const mediaDims = { "archive-anarkali":[800,600],"archive-architecture":[1200,628],"archive-gurdwara":[639,426],"archive-katas":[640,379],"archive-lanes":[726,387],"archive-priest-king":[590,388],"archive-wells":[640,404],"founder-ahmad":[1600,1200],"founder-altamash":[787,591],"fresco-room":[1153,2048],"fresco-strip":[1035,320],"hero-badshahi":[1918,1080],"logo-full-slate":[1289,781],"logo-full-white":[1289,781],"pillar-red":[1153,2048],"pillar-white":[1153,2048],"project-1":[1920,1080],"project-2":[1920,1080],"temple-angle":[1153,2048],"temple-distant":[1153,2048],"temple-entrance":[1153,2048],"temple-shadow":[1153,2048] };
