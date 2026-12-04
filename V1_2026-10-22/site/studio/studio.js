@@ -270,7 +270,7 @@
     const liveIds=new Set((Array.isArray(data.publicationEvents)?data.publicationEvents:[]).map(item=>item.id));
     const listedItems=items.filter(item=>showRemovedOfficialTrips||item.status!=="archived"||!Array.isArray(data.publicationEvents)||liveIds.has(item.id));
     const today=new Date();today.setHours(0,0,0,0);
-    const isCurrentOrUpcoming=item=>{const value=item.end||item.start;if(!value)return true;const date=new Date(value);if(!Number.isFinite(date.getTime()))return true;date.setHours(0,0,0,0);return date>=today;};
+    const isCurrentOrUpcoming=item=>{const value=item.start;if(!value)return true;const date=new Date(value);if(!Number.isFinite(date.getTime()))return true;date.setHours(0,0,0,0);return date>=today;};
     const visibleItems=showPastOfficialTrips?listedItems:listedItems.filter(isCurrentOrUpcoming);
     const feedback=tripFeedback;tripFeedback="";
     if(selected!=="new"&&!listedItems.some(item=>item.id===selected))selected=visibleItems[0]?.id||null;
