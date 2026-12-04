@@ -116,7 +116,7 @@ const imageRecord = value => {
   const [width, height] = mediaDims[stem] || [item.width || 1280, item.height || 720];
   return { ...item, optimizedStem: stem, width, height };
 };
-const optimizedPath=(value,target=1280)=>{const item=imageRecord(value);if(!item.allowed)return "";const path=item.derivatives?(target<=640?item.derivatives.webp640:item.derivatives.webp1280):`assets/optimized/${item.optimizedStem}-${Math.min(item.width,target)}.webp`;if(isLocalAsset(path))usedImagePaths.add(path);return path;};
+const optimizedPath=(value,target=1280)=>{const item=imageRecord(value);if(!item.allowed)return "";const path=item.derivatives?(target<=640?item.derivatives.webp640:item.derivatives.webp1280):`assets/optimized/${item.optimizedStem}-${Math.min(item.width,target)}.webp`;if(isLocalAsset(path)&&!path.startsWith("assets/cms/"))usedImagePaths.add(path);return path;};
 const absoluteImage=value=>{const path=optimizedPath(value);return !path?"":/^https?:\/\//.test(path)?path:`${siteOrigin}/${path}`;};
 function picture(route, value, options = {}) {
   const item=imageRecord(value);if(!item.allowed)return "";const widths=[...new Set([Math.min(item.width,640),Math.min(item.width,1280)])];
