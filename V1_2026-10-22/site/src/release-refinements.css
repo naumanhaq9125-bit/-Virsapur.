@@ -317,3 +317,15 @@ input[type="search"]::-webkit-search-decoration{display:none}
 .profile-shell .profile-search-result .profile-search-actions .profile-search-add-visited:not(:disabled):hover{border-color:var(--terracotta);background:#f7eee8;color:#75462f}
 .profile-shell .profile-search-actions button:disabled{border-color:var(--line);background:#f2ede8;color:var(--stone);cursor:default}
 @media(max-width:560px){.profile-search-result{align-items:flex-start;flex-direction:column}.profile-search-actions{width:100%}.profile-search-actions button{flex:1}}
+
+@media(max-width:560px){
+  .profile-search-results{width:100%;max-width:100%;overflow:hidden}
+  .profile-search-result{width:100%;box-sizing:border-box;gap:12px;padding:14px}
+  .profile-search-result>a,.profile-search-result>a h3,.profile-search-result>a p{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+  .profile-search-actions{display:grid;grid-template-columns:1fr;width:100%;min-width:0}
+  .profile-search-actions button{width:100%;min-width:0;white-space:normal}
+  .profile-place-grid{width:100%;min-width:0}
+  .profile-place-card{width:100%;box-sizing:border-box;align-items:flex-start;flex-direction:column;gap:12px}
+  .profile-place-card>a{width:100%;overflow-wrap:anywhere}
+  .profile-place-card button{width:100%;align-self:stretch;white-space:normal}
+}
