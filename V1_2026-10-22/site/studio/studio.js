@@ -229,7 +229,7 @@
     }
     if(type==="events") holder.innerHTML=`<fieldset class="wide trip-schedule-fields"><legend>Trip details</legend>${officialTripFields(item,data)}${tripCoverImageField(item,data)}</fieldset>`;
     if(type==="programmes") holder.innerHTML=`<div class="field-grid"><label>Programme kind<select name="kind"><option>experience</option><option>workshop</option><option>course</option><option>event</option><option>project programme</option></select></label><label>CTA label<input name="ctaLabel"></label><label>Audience<input name="audience"></label><label>Format<input name="format"></label><label>Duration<input name="duration"></label><label>Availability<input name="availability"></label></div>`;
-    if(type==="projects") holder.innerHTML=`<div class="field-grid"><label class="wide">Project location<input name="location"></label><label>Start date<input name="dateStart"></label><label>End date<input name="dateEnd"></label><label class="wide">Partners (one per line)<textarea name="partners"></textarea></label><label class="wide">Outcomes (one per line)<textarea name="outcomes"></textarea></label></div>`;
+    if(type==="projects") holder.innerHTML=`<div class="field-grid"><label class="wide">Project cover from Media Library<select name="projectCoverMedia"><option value="">Keep current cover</option>${(data.media||[]).map(media=>`<option value="${esc(media.id)}">${esc(media.alt||media.caption||media.id)}</option>`).join("")}</select></label><label class="wide">Project location<input name="location"></label><label>Start date<input name="dateStart"></label><label>End date<input name="dateEnd"></label><label class="wide">Partners (one per line)<textarea name="partners"></textarea></label><label class="wide">Outcomes (one per line)<textarea name="outcomes"></textarea></label></div>`;
     if(holder.innerHTML) grid.insertBefore(holder,before);
   }
   function fillForm(form,type,item){
@@ -240,6 +240,12 @@
     if(type==="events"){
       const cover=form.elements.tripCoverImage,upload=form.querySelector("[data-trip-photo-upload]");
       if(cover&&upload){const sync=()=>{upload.hidden=cover.value!=="__upload";};cover.addEventListener("change",sync);sync();}
+    }
+    if(type==="projects"){
+      const picker=form.elements.projectCoverMedia;
+      const currentMediaId=item.featuredImage?.mediaId||item.image?.mediaId;
+      const currentMedia=(data.media||[]).find(media=>media.id===currentMediaId||media.src===item.featuredImage?.src||media.src===item.image?.src);
+      if(picker&&currentMedia) picker.value=currentMedia.id;
     }
     renderBlockEditor(form,item.body);
     if(window.VirsapurLocalEditor)window.VirsapurLocalEditor.metadata(form,type,item,data);
@@ -258,7 +264,7 @@
     }
     if(type==="events"){base.type="occurrence";base.scheduleType=fd.get("scheduleType")||"heritage-trip";base.programmeId=fd.get("programmeId");base.start=fd.get("start");base.end=fd.get("end");base.location=fd.get("location");base.registrationState=fd.get("registrationState");base.capacity=fd.get("capacity")?Number(fd.get("capacity")):null;base.officialTrip={...(original.officialTrip||{}),transportation:fd.get("transportation")||"",tripType:fd.get("tripType")||"",budget:fd.get("budget")===""?null:Number(fd.get("budget")),travelPace:fd.get("travelPace")||"",travelerCount:fd.get("travelerCount")===""?null:Number(fd.get("travelerCount"))};const seatPrice=fd.get("seatPrice")===""?null:Number(fd.get("seatPrice"));base.commerce={...(original.commerce||{}),enabled:seatPrice!==null&&seatPrice>0,mode:"registration",currency:"PKR",amount:seatPrice,label:seatPrice!==null&&seatPrice>0?"Pay & book":"Reserve seats"};base.image=base.featuredImage;const coverId=fd.get("tripCoverImage");if(coverId==="__keep")base.image=original.image||base.image;else if(coverId){const photo=(data.media||[]).find(media=>media.id===coverId);if(!photo)throw Error("Choose a valid trip photo from the Media library.");base.image={mediaId:photo.id,alt:photo.alt||"",caption:photo.caption||"",focalX:Number(photo.focalX??50),focalY:Number(photo.focalY??50)};}else base.image={src:"",alt:"",focalX:50,focalY:50};base.seo={...(base.seo||{}),image:base.image.src||""};delete base.featuredImage;base.createdAt=original.createdAt||new Date().toISOString();base.updatedAt=new Date().toISOString();}
     if(type==="programmes"){base.kind=fd.get("kind");base.practical={...(original.practical||{}),audience:fd.get("audience"),format:fd.get("format"),duration:fd.get("duration"),availability:fd.get("availability")};base.cta={...(original.cta||{}),label:fd.get("ctaLabel"),target:original.cta?.target||"/contact?type=programme",type:"enquiry"};}
-    if(type==="projects"){base.location=fd.get("location");base.dates={start:fd.get("dateStart"),end:fd.get("dateEnd")};base.partners=String(fd.get("partners")||"").split("\n").map(v=>v.trim()).filter(Boolean);base.outcomes=String(fd.get("outcomes")||"").split("\n").map(v=>v.trim()).filter(Boolean);}
+    if(type==="projects"){base.location=fd.get("location");base.dates={start:fd.get("dateStart"),end:fd.get("dateEnd")};base.partners=String(fd.get("partners")||"").split("\n").map(v=>v.trim()).filter(Boolean);base.outcomes=String(fd.get("outcomes")||"").split("\n").map(v=>v.trim()).filter(Boolean);const media=(data.media||[]).find(item=>item.id===fd.get("projectCoverMedia"));if(media){base.featuredImage={...base.featuredImage,src:media.src,mediaId:media.id,alt:media.alt||base.title,caption:media.caption||"",focalX:Number(media.focalX??50),focalY:Number(media.focalY??50)};base.seo.image=media.src;}}
     if(form._collectRelationships)Object.assign(base,form._collectRelationships());
     if(form._collectLocalMetadata)form._collectLocalMetadata(base);
     return base;
