@@ -140,6 +140,12 @@
 @media(max-width:760px){.studio-shell{display:block;min-width:0}.sidebar{position:relative;height:auto;max-height:none;padding:18px 14px}.sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace{min-width:0;width:100%;overflow:hidden}.topbar{display:block;padding:18px 16px}.top-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.top-actions>*{max-width:100%;white-space:normal}.workspace>section{padding:18px 14px}.record-layout{grid-template-columns:minmax(0,1fr)}.editor-form{min-width:0;padding:16px}.field-grid{grid-template-columns:minmax(0,1fr);min-width:0}.field-grid .wide{grid-column:auto}.field-grid input,.field-grid select,.field-grid textarea{min-width:0;max-width:100%}.form-actions,.toolbar,.quick-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%;align-items:stretch}.form-actions>*,.toolbar>*,.quick-actions>*{width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere}.trip-schedule-fields{min-width:0}.trip-schedule-fields input[type="datetime-local"]{width:100%;min-width:0}.official-trip-row{min-width:0;max-width:100%;display:block}.official-trip-row-actions{display:grid;grid-template-columns:1fr;width:100%;margin-top:10px}.official-trip-row-actions button{width:100%;white-space:normal}.media-grid{grid-template-columns:1fr}.dashboard-grid{grid-template-columns:1fr}.module-row{grid-template-columns:auto minmax(0,1fr);min-width:0}.module-row>*{min-width:0}.order{grid-template-columns:minmax(0,1fr);gap:8px}}
 @media(max-width:420px){.sidebar nav{grid-template-columns:1fr}.topbar h1{font-size:1.45rem}.top-actions{display:grid;grid-template-columns:1fr}.field-grid label{min-width:0}}
 
+/* Keep publishing feedback, account text, and utility links on one visual baseline. */
+.top-actions{align-items:center;line-height:1.35}
+.top-actions>*{align-self:center;margin:0;vertical-align:middle}
+.top-actions .publish-pill{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;line-height:1.2;white-space:nowrap}
+@media(max-width:760px){.top-actions{align-items:stretch}.top-actions>*{align-self:stretch}.top-actions .publish-pill{width:100%}}
+
 /* Operations cards stay readable when the Studio workspace narrows. */
 @media(max-width:850px){
   .trip-booking-row{grid-template-columns:1fr 1fr;padding:16px;border:1px solid #ded4c6;border-radius:9px;background:#fffdfa;box-shadow:0 4px 14px rgba(48,51,58,.04)}
