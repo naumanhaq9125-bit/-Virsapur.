@@ -51,6 +51,10 @@
 .official-trip-row-actions [data-trip-delete]{color:var(--red);border-color:var(--red)}
 .official-trip-status{display:inline-flex;align-items:center;justify-content:center;min-height:25px;padding:3px 9px;border-radius:999px;background:#eee4d7;font-size:.7rem;text-transform:capitalize;white-space:nowrap}
 .official-trip-status--published{background:#e4f1e7;color:#285b35}
+.trip-photo-upload label:has(input[type="checkbox"]){display:flex;align-items:center;gap:8px;line-height:1.35}
+.trip-photo-upload label:has(input[type="checkbox"]) input{width:17px;height:17px;flex:0 0 auto;margin:0}
+.trip-photo-upload label:has(input[type="checkbox"]) span{min-width:0}
+.trip-optional-details[open] summary{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
 .official-trip-status--archived{background:#eee;color:#555}
 .official-trip-status--review{background:#fff1c9;color:#75570e}
 .official-trip-status--pending{background:#fff1c9;color:#75570e}.official-trip-status--confirmed{background:#e4f1e7;color:#285b35}.official-trip-status--declined,.official-trip-status--cancelled{background:#f4e4df;color:#8a392e}

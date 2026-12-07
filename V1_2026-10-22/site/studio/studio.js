@@ -77,6 +77,7 @@
     setTimeout(check,250);
   }
   async function save(name, value){
+    window.scrollTo({top:0,behavior:"smooth"});
     saveState.textContent=isProduction?"Saving draft...":"Saving trip...";
     try{const result=await request(isProduction?"/api/content":`/api/content/${name}`,{method:"PUT",body:JSON.stringify(isProduction?{name,value}:value)});data[name]=result.value||value;if(isProduction)saveState.textContent="Saved successfully · public site unchanged";else monitorPreviewBuild();return true;}
     catch(error){saveState.textContent="Save blocked";alert(error.message);return false;}
@@ -85,6 +86,7 @@
     if(isProduction)return false;
     if(!confirm("Publish the current local content to Local Production? Only records marked published will appear. Preview drafts and demo fixtures will remain excluded."))return false;
     const buttons=document.querySelectorAll("[data-local-publish],[data-publish-local-action]");buttons.forEach(button=>button.disabled=true);
+    window.scrollTo({top:0,behavior:"smooth"});
     saveState.textContent="Validating and building Local Production…";
     try{
       const result=await request("/api/publish-local",{method:"POST",body:"{}"});localProductionStatus=result.status;
@@ -99,6 +101,7 @@
     if(unsavedRecordIds.has(id)){alert("Save this record as a draft or review item before publishing it.");return false;}
     if(panel.querySelector('form[data-local-dirty="true"]')){alert("Save your changes before publishing this record.");return false;}
     if(!confirm(`Build a production candidate to ${unpublish?"unpublish":"publish"} this record? After verification, use Promote Live to finish.`))return false;
+    window.scrollTo({top:0,behavior:"smooth"});
     saveState.textContent=unpublish?"Starting unpublish deployment…":"Validating and starting deployment…";
     try{const result=await request("/api/publish",{method:"POST",body:JSON.stringify({collection,id,unpublish})});activePublishJobId=result.job.id;saveState.textContent=result.message;await load();return true;}catch(error){saveState.textContent="Publishing needs attention";alert(error.message);return false;}
   }
@@ -120,6 +123,7 @@
   async function publishSingleton(id){
     if(!isProduction||session?.role!=="owner")return;
     if(!confirm(`Build and verify a versioned production candidate for ${id}? Nothing becomes live until you explicitly promote it.`))return;
+    window.scrollTo({top:0,behavior:"smooth"});
     try{const result=await request("/api/publish",{method:"POST",body:JSON.stringify({contentKind:"singleton",collection:"singletons",id})});activePublishJobId=result.job.id;saveState.textContent=result.message;pollPublishStatus();}catch(error){saveState.textContent="Publishing needs attention";alert(error.message);}
   }
   async function pollPublishStatus(){
@@ -257,7 +261,7 @@
     const image=item.featuredImage||item.image||{}; const fields={...item,imageSrc:image.src,imageAlt:image.alt,focalX:image.focalX??50,focalY:image.focalY??50,seoTitle:item.seo?.title||"",seoDescription:item.seo?.description||"",ctaLabel:item.cta?.label||"",audience:item.practical?.audience||"",format:item.practical?.format||"",duration:item.practical?.duration||"",availability:item.practical?.availability||"",dateStart:item.dates?.start||"",dateEnd:item.dates?.end||"",partners:(item.partners||[]).join("\n"),outcomes:(item.outcomes||[]).join("\n"),commerceMode:item.commerce?.mode||"registration",amount:item.commerce?.amount??"",seatPrice:item.commerce?.amount??"",scheduleType:item.scheduleType||"heritage-trip",transportation:item.officialTrip?.transportation||"",tripType:item.officialTrip?.tripType||"",budget:item.officialTrip?.budget??"",travelPace:item.officialTrip?.travelPace||"",travelerCount:item.officialTrip?.travelerCount??""};
     for(const [name,value] of Object.entries(fields)){const input=form.elements[name];if(input)input.value=typeof value==="string"||typeof value==="number"?value:"";}
     restrictDirectPublishing(form.elements.status,item.status);
-    if(type==="events"){form.elements.start.value=String(item.start||"").slice(0,16);form.elements.end.value=String(item.end||"").slice(0,16);form.elements.registrationState.value=item.registrationState||"draft";form.elements.scheduleType.value=item.scheduleType||"heritage-trip";const cover=form.elements.tripCoverImage;if(cover){const src=typeof item.image==="string"?item.image:item.image?.src||"";const current=(data.media||[]).find(media=>media.id===item.image?.mediaId||media.src===src);const generic=!src||/(?:^|\/)hero-badshahi(?:-\d+)?\.(?:jpg|jpeg|webp|png)$/i.test(src);cover.value=current?.id||(!generic?"__keep":"");}const optional=form.querySelector(".trip-optional-details");if(optional&&[item.officialTrip?.transportation,item.officialTrip?.tripType,item.officialTrip?.travelPace,item.officialTrip?.budget,item.officialTrip?.travelerCount].some(value=>value!==null&&value!==undefined&&value!==""))optional.open=true;}
+    if(type==="events"){form.elements.start.value=String(item.start||"").slice(0,16);form.elements.end.value=String(item.end||"").slice(0,16);form.elements.registrationState.value=item.registrationState||"draft";form.elements.scheduleType.value=item.scheduleType||"heritage-trip";const cover=form.elements.tripCoverImage;if(cover){const src=typeof item.image==="string"?item.image:item.image?.src||"";const current=(data.media||[]).find(media=>media.id===item.image?.mediaId||media.src===src);const generic=!src||/(?:^|\/)hero-badshahi(?:-\d+)?\.(?:jpg|jpeg|webp|png)$/i.test(src);cover.value=current?.id||(!generic?"__keep":"");}const optional=form.querySelector(".trip-optional-details");if(optional)optional.open=true;}
     if(type==="events"){
       const cover=form.elements.tripCoverImage,upload=form.querySelector("[data-trip-photo-upload]");
       if(cover&&upload){const sync=()=>{upload.hidden=cover.value!=="__upload";};cover.addEventListener("change",sync);sync();}
