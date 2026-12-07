@@ -269,6 +269,29 @@
 @media(max-width:880px){.saved-articles-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.saved-article-card{grid-template-columns:1fr}.saved-article-image,.saved-article-image img{height:auto;min-height:0;aspect-ratio:16/9}.saved-article-copy{padding:17px}.saved-article-copy h2{font-size:22px}.profile-sidebar nav a{gap:8px}.profile-nav-label{white-space:nowrap}}
 
+/* Dashboard polish: make the main tasks easier to scan and safer to operate. */
+.profile-shell .profile-stats a{min-height:74px;align-content:center;transition:background-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.profile-shell .profile-stats a:hover,.profile-shell .profile-stats a:focus-visible{background:#f5e7df;box-shadow:0 4px 12px rgba(48,51,58,.08);transform:translateY(-1px)}
+.profile-shell .profile-section-heading>span{white-space:nowrap}
+.profile-shell .profile-place-card button,.profile-shell .profile-search-result button{min-height:44px}
+.profile-shell .profile-details form .button:disabled{opacity:.65;cursor:wait}
+.profile-shell .profile-message{min-height:1.35em}
+.profile-shell .profile-message--pending{color:#776b63}
+.profile-shell .profile-message--success{color:#53734b}
+.profile-shell .profile-message--error{color:#9d3d33}
+.profile-shell [aria-busy="true"]{cursor:progress}
+@media(max-width:760px){
+  .profile-shell .profile-section{scroll-margin-top:16px}
+  .profile-shell .profile-section-heading{gap:10px}
+  .profile-shell .profile-section-heading>span{font-size:11px}
+  .profile-shell .profile-stats a{min-height:68px}
+}
+@media(max-width:420px){
+  .profile-shell .profile-main{padding-inline:12px}
+  .profile-shell .profile-overview,.profile-shell .profile-details form{padding:15px}
+  .profile-shell .profile-section-heading>span{white-space:normal;text-align:right}
+}
+
 /* Keep dashboard navigation icons, labels, and badges on a shared alignment. */
 .profile-sidebar nav a{display:grid;grid-template-columns:18px minmax(0,1fr) auto;column-gap:12px;justify-content:initial}
 .profile-sidebar nav a .profile-nav-count{justify-self:end;margin:0}
