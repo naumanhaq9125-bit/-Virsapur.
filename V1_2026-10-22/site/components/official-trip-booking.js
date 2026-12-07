@@ -86,6 +86,7 @@ for (const form of document.querySelectorAll('[data-official-trip-booking]')) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const bookingAction=event.submitter?.dataset.bookingAction||'request';
+    if (!form.reportValidity()) return;
     status.textContent = 'Sending your request…';
     actionButtons.forEach(button=>button.disabled=true);
     try {

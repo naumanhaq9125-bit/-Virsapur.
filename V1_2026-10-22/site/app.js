@@ -613,7 +613,7 @@
         }
       });
       syncPlaces();
-      form.addEventListener('submit',async e=>{e.preventDefault();const nextName=form.elements.fullName.value.trim(),message=profileDashboard.querySelector('[data-profile-message]');try{const result=await authRequest('/api/auth/profile',{fullName:nextName});Object.assign(session,result.user);form.elements.fullName.value=result.user.fullName;profileDashboard.querySelector('[data-profile-greeting]').textContent=result.user.fullName.split(' ')[0];message.textContent='Your details have been saved to your account.';}catch(error){message.textContent=error.message;}});
+      form.addEventListener('submit',async e=>{e.preventDefault();const nameInput=form.elements.fullName,nextName=nameInput.value.trim(),message=profileDashboard.querySelector('[data-profile-message]'),nameError=validators.fullName(nextName);nameInput.setCustomValidity(nameError);if(nameError){form.reportValidity();return;}try{const result=await authRequest('/api/auth/profile',{fullName:nextName});Object.assign(session,result.user);form.elements.fullName.value=result.user.fullName;profileDashboard.querySelector('[data-profile-greeting]').textContent=result.user.fullName.split(' ')[0];message.textContent='Your details have been saved to your account.';}catch(error){message.textContent=error.message;}});
     }
   }
   document.querySelectorAll('[data-profile-logout]').forEach(button=>button.addEventListener('click',()=>signOut(button.dataset.homeUrl||'/',button)));

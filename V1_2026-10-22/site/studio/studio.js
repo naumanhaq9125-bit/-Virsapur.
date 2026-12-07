@@ -67,6 +67,7 @@
       saveState.textContent="Local working content loaded";
     }
     data._hosted=isProduction;
+    enhanceNavigation();
     unsavedRecordIds.clear();
     render();
   }
@@ -126,10 +127,11 @@
     const statusUrl=activePublishJobId?`/api/publish-status?jobId=${encodeURIComponent(activePublishJobId)}`:"/api/publish-status";
     try{
       const result=await request(statusUrl);
-      if(!result.job){pill.hidden=true;return;}
+      if(!result.job){pill.hidden=true;pill.disabled=true;return;}
       const job=result.job, uncertain=job.state==="promotion_uncertain", autoRemoving=job.id===autoRemovingJobId;
       activePublishJobId=job.id;
       pill.hidden=false;
+      pill.disabled=autoRemoving||!(result.readyToPromote||uncertain);
       pill.textContent=result.readyToPromote?(autoRemoving?"Verified · removing trip from live site…":"Verified · click to promote live"):uncertain?"Promotion uncertain · click to recheck":`Deployment: ${job.state}`;
       pill.title=job.error||job.deployment_url||"Exact versioned publishing job";
       pill.style.cursor=!autoRemoving&&(result.readyToPromote||uncertain)?"pointer":"default";
@@ -144,6 +146,25 @@
     }catch{pill.hidden=true;}
   }
   function setHeading(kicker, heading){ context.textContent=kicker; title.textContent=heading; }
+  function enhanceNavigation(){
+    const nav=document.querySelector('.sidebar nav');
+    if(!nav||nav.dataset.grouped)return;
+    const groups=[
+      ['Overview',['dashboard','preview']],
+      ['Site content',['homepage','archiveCategories','stories','projects','programmes','people','testimonials','collaborators','media','heritagePlaces']],
+      ['Operations',['quotes','events','tripBookings']],
+      ['Configuration',['navigation','site','seo','orders']]
+    ];
+    const buttons=new Map([...nav.querySelectorAll('[data-view]')].map(button=>[button.dataset.view,button]));
+    nav.replaceChildren();
+    for(const [label,views] of groups){
+      const group=document.createElement('div');group.className='nav-group';
+      const heading=document.createElement('span');heading.className='nav-group-label';heading.textContent=label;group.append(heading);
+      for(const viewName of views){const button=buttons.get(viewName);if(button)group.append(button);}
+      if(group.querySelector('[data-view]'))nav.append(group);
+    }
+    nav.dataset.grouped='true';
+  }
 
   function dashboard(){
     setHeading("Dashboard","Content overview");
@@ -283,6 +304,12 @@
     const creating=selected==="new";
     const current=creating?recordDefaults("events"):items.find(item=>item.id===selected)||null;
     panel.innerHTML=`<div class="official-trip-admin"><header class="official-trip-admin-heading"><div><h2>Official heritage trips</h2><p>Add one trip at a time. Drafts stay in Preview; published trips appear on the visitor site.</p></div><button class="primary" type="button" data-trip-create>Create official trip</button></header>${feedback?`<p class="notice official-trip-feedback" role="status" aria-live="polite">${esc(feedback)}</p>`:""}<div class="official-trip-editor-host" data-trip-editor></div><section class="surface official-trip-saved"><div class="official-trip-saved-heading"><div><h2>Trips in your schedule</h2><p>${listedItems.length} saved ${listedItems.length===1?"trip":"trips"}</p></div></div><div class="official-trip-list" data-official-trip-list>${listedItems.length?listedItems.map(item=>`<article class="official-trip-row"><div><strong>${esc(item.title||"Untitled trip")}</strong><span class="official-trip-status official-trip-status--${esc(item.status||"draft")}">${esc(item.status||"draft")}</span><small>${item.start?esc(new Date(item.start).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short"})):"Date not set"}${item.location?" · "+esc(item.location):""}</small><small>Last saved: ${esc(displayDateTime(item.updatedAt))}</small></div><button type="button" data-trip-edit="${esc(item.id)}">Edit trip</button></article>`).join(""):'<p class="empty">No trips yet. Choose “Create official trip” to add the first one.</p>'}</div></section></div>`;
+    const bookingLabel={draft:"Booking not started",open:"Bookings open",closed:"Fully booked",cancelled:"Bookings cancelled"};
+    panel.querySelectorAll(".official-trip-row").forEach((row,index)=>{
+      const item=listedItems[index],status=row.querySelector(".official-trip-status"),meta=row.querySelector("div");
+      if(status){status.textContent=item.status==="published"?"Published":item.status==="archived"?"Archived":"Draft";status.title="Publication status";}
+      if(meta){const booking=document.createElement("small");booking.className="official-trip-booking-state";booking.textContent=`${bookingLabel[item.registrationState]||"Booking not configured"}${item.capacity?` · Capacity ${item.capacity}`:" · Unlimited capacity"}${Number(item.commerce?.amount)>0?` · PKR ${Number(item.commerce.amount).toLocaleString("en-PK")} per seat`:""}`;meta.append(booking);}
+    });
     if(isProduction&&Array.isArray(data.publicationEvents)){
       const liveById=new Map((data.publicationEvents||[]).map(record=>[record.id,record]));
       panel.querySelectorAll(".official-trip-row").forEach((row,index)=>{
@@ -351,7 +378,7 @@
       editor.append(fragment);
       form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");const submit=form.querySelector('[type="submit"]');submit.disabled=true;try{await uploadTripPhoto(form);const updated=collectForm(form,"events",current);const next=creating?[updated,...items]:items.map(item=>item.id===current.id?updated:item);if(await save("events",next)){const saved=data.events.find(item=>item.id===updated.id);selected=updated.id;tripFeedback=isProduction?`Trip saved at ${displayDateTime(saved?.updatedAt)}. The public site is unchanged. Use Publish to build a candidate.`:`Trip saved successfully at ${displayDateTime(saved?.updatedAt)}. Preview is rebuilding in the background; Local Production is unchanged.`;officialTripsView();panel.querySelector(`[data-trip-edit="${CSS.escape(updated.id)}"]`)?.focus();}}catch(error){validation.textContent=error.message;}finally{submit.disabled=false;}});
       if(!isProduction){form.querySelector("[data-publish]").hidden=true;form.querySelector("[data-unpublish]").hidden=true;}if(isProduction){form.querySelector("[data-publish]").hidden=session?.role!=="owner"||creating;form.querySelector("[data-publish]").textContent=current.status==="published"?"Publish changes":"Publish trip";form.querySelector("[data-unpublish]").hidden=session?.role!=="owner"||current.status!=="published";form.querySelector("[data-publish]").addEventListener("click",()=>publishRecord("events",current.id,false));form.querySelector("[data-unpublish]").addEventListener("click",()=>publishRecord("events",current.id,true));}
-      form.querySelector("[data-archive]").addEventListener("click",async()=>{if(creating)return;const next=items.map(item=>item.id===current.id?{...item,status:"archived",updatedAt:new Date().toISOString()}:item);if(await save("events",next)){selected=current.id;officialTripsView();}});
+      form.querySelector("[data-archive]").addEventListener("click",async()=>{if(creating)return;if(!window.confirm(`Archive “${current.title||"Untitled trip"}”? It will leave the active schedule and can be restored from its revision history.`))return;const next=items.map(item=>item.id===current.id?{...item,status:"archived",updatedAt:new Date().toISOString()}:item);if(await save("events",next)){selected=current.id;tripFeedback=`${current.title||"Trip"} was archived. The public site is unchanged until you publish the change.`;officialTripsView();}});
       if(isProduction)loadRecordHistory(form.querySelector("[data-record-history]"),"events",current);
     }else editor.innerHTML='<div class="official-trip-empty"><h3>Manage official trips here</h3><p>Create a trip to add its public dates, itinerary and travel details.</p><button class="primary" type="button" data-trip-create-empty>Create official trip</button></div>';
     const create=()=>{if(!window.VirsapurLocalEditor.canLeave(panel))return;selected="new";officialTripsView();panel.querySelector("[data-trip-editor]").scrollIntoView({behavior:"smooth",block:"start"});panel.querySelector('[name="title"]')?.focus({preventScroll:true});};
@@ -474,7 +501,11 @@
     const items=result.items||[];
     const counts=Object.fromEntries(["pending","confirmed","payment_review","declined","cancelled"].map(status=>[status,items.filter(item=>item.status===status).length]));
     panel.innerHTML=`${notificationMessage?`<p class="notice official-trip-feedback" role="status">${esc(notificationMessage)}</p>`:""}<p class="notice">New requests hold their selected seats while awaiting approval. Declining or cancelling releases those seats. Confirming a request updates the booking status. Paid bookings are confirmed automatically after Stripe verifies payment. Paid bookings cannot be changed here. Process any refund in Stripe and reconcile the booking separately.</p><div class="booking-admin-summary">${Object.entries(counts).map(([status,count])=>`<div class="booking-admin-count"><span>${esc(status)}</span><strong>${count}</strong></div>`).join("")}</div><label class="booking-admin-filter">Show requests<select data-booking-filter><option value="all">All requests</option>${["pending","confirmed","payment_review","declined","cancelled"].map(status=>`<option value="${status}">${status==="payment_review"?"Payment under review":status[0].toUpperCase()+status.slice(1)}</option>`).join("")}</select></label><section class="surface trip-bookings-list">${items.length?items.map(item=>`<article class="trip-booking-row" data-booking-row data-booking-status="${esc(item.status)}"><div><strong>${esc(item.tripTitle)}</strong><small>${esc(item.id)} · ${new Date(item.createdAt).toLocaleString()}</small></div><div><strong>${esc(item.fullName)}</strong><small><a href="mailto:${encodeURIComponent(item.email)}">${esc(item.email)}</a>${item.phone?` · ${esc(item.phone)}`:""}</small></div><div><strong>${item.seats} ${item.seats===1?"seat":"seats"}</strong><small>${item.paymentStatus==="paid"?`Paid ${new Intl.NumberFormat("en-PK",{style:"currency",currency:item.paymentCurrency||"PKR",maximumFractionDigits:2}).format((item.paymentAmount||0)/100)}`:item.paymentStatus==="checkout_pending"?"Stripe Checkout pending":item.paymentStatus==="expired"?"Checkout expired":item.paymentStatus==="failed"?"Payment failed":item.paymentStatus==="paid_needs_review"?"Paid · needs review":"No online payment"}</small></div><div><span class="official-trip-status official-trip-status--${esc(item.status)}">${esc(item.status)}</span><small>${item.paymentStatus==="paid"?"Payment verified":item.paymentStatus==="paid_needs_review"?"Check Stripe payment":"Current status"}</small></div><div class="booking-admin-actions"><label for="booking-status-${esc(item.id)}">Update status</label><select id="booking-status-${esc(item.id)}" data-booking-next-status="${esc(item.id)}" ${["paid","paid_needs_review"].includes(item.paymentStatus)?"disabled":""}>${["pending","confirmed","payment_review","declined","cancelled"].map(status=>`<option value="${status}" ${status===item.status?"selected":""}>${status==="payment_review"?"Payment under review":status[0].toUpperCase()+status.slice(1)}</option>`).join("")}</select><button type="button" class="primary" data-booking-save="${esc(item.id)}" ${["paid","paid_needs_review"].includes(item.paymentStatus)?"disabled":""}>Save status</button><small role="status" data-booking-feedback="${esc(item.id)}"></small></div></article>`).join(""):'<p class="empty">No booking requests yet. Requests submitted for published trips will appear here.</p>'}</section>`;
+    const bookingStatusLabels={pending:"Awaiting review",confirmed:"Confirmed",payment_review:"Payment under review",declined:"Declined",cancelled:"Cancelled"};
+    panel.querySelectorAll(".booking-admin-count span").forEach(label=>{label.textContent=bookingStatusLabels[label.textContent]||label.textContent;});
+    panel.querySelectorAll("[data-booking-row]").forEach(row=>{const status=row.querySelector(".official-trip-status");if(status){status.textContent=bookingStatusLabels[row.dataset.bookingStatus]||row.dataset.bookingStatus;status.title="Booking status";}const select=row.querySelector("[data-booking-next-status]");if(select?.disabled)select.title="Paid bookings are confirmed by Stripe and cannot be changed here.";});
     panel.querySelector("[data-booking-filter]").addEventListener("change",event=>panel.querySelectorAll("[data-booking-row]").forEach(row=>row.hidden=event.target.value!=="all"&&row.dataset.bookingStatus!==event.target.value));
+    panel.querySelectorAll("[data-booking-next-status]").forEach(select=>{select.dataset.previous=select.value;select.addEventListener("change",()=>{if(["declined","cancelled"].includes(select.value)&&!window.confirm(`${select.value==="declined"?"Decline":"Cancel"} this booking? The selected seats will be released.`)){select.value=select.dataset.previous;return;}select.dataset.previous=select.value;});});
     panel.querySelectorAll("[data-booking-save]").forEach(button=>button.addEventListener("click",async()=>{const id=button.dataset.bookingSave,feedback=panel.querySelector(`[data-booking-feedback="${id}"]`),status=panel.querySelector(`[data-booking-next-status="${id}"]`).value;button.disabled=true;feedback.textContent="Saving…";try{const result=await request(`/api/admin/trip-bookings/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify({status})});let message="Booking status saved.";if(result.notification?.sent)message="Booking confirmed and email sent to the visitor.";else if(result.notification?.reason==="not_configured")message="Booking confirmed, but no email was sent. Configure SMTP_USER and SMTP_PASS in the project .env file.";else if(result.notification?.reason==="send_failed")message="Booking confirmed, but email delivery failed. Check Gmail SMTP settings and the server log.";await tripBookingsView(message);}catch(error){feedback.textContent=error.message;button.disabled=false;}}));
   }
   function previewView(){setHeading("Preview",isProduction?"Authenticated draft preview":"Local sandbox using the exact public templates");panel.innerHTML=`<div class="preview-tools"><button data-width="desktop" class="primary">Desktop</button><button data-width="tablet">Tablet</button><button data-width="mobile">Mobile</button><span>${isProduction?"Draft preview · noindex":"Sandbox · drafts + review + published + demo"}</span></div><div class="preview-shell" data-preview-shell data-width="desktop"><iframe name="preview-frame" src="${isProduction?"/api/preview?route=%2F":"/preview/"}" title="Virsapur local sandbox preview"></iframe></div>`;panel.querySelectorAll("[data-width]").forEach(button=>button.addEventListener("click",()=>panel.querySelector("[data-preview-shell]").dataset.width=button.dataset.width));}

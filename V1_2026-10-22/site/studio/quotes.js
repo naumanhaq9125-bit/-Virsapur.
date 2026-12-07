@@ -19,6 +19,12 @@ window.VirsapurQuotesView = async function (panel, request, data, { hosted = fal
   const count = panel.querySelector('[data-quote-count]');
   const pages = panel.querySelector('[data-quote-pages]');
   const editor = panel.querySelector('[data-quote-editor]');
+  const clearFilters = document.createElement('button');
+  clearFilters.type = 'button';
+  clearFilters.className = 'button secondary';
+  clearFilters.textContent = 'Clear filters';
+  filters.append(clearFilters);
+  clearFilters.addEventListener('click', () => { filters.elements.query.value = ''; filters.elements.status.value = ''; page = 1; selectedId = ''; load(); });
 
   async function load() {
     try {
@@ -83,10 +89,12 @@ window.VirsapurQuotesView = async function (panel, request, data, { hosted = fal
     }
     editor.querySelectorAll('[data-quick-status]').forEach(button => button.addEventListener('click', () => {
       const status = button.dataset.quickStatus;
+      if (['approved','declined'].includes(status) && !window.confirm(`${status === 'approved' ? 'Approve' : 'Decline'} this custom tour request?`)) return;
       updateRequest({status}, status === 'approved' ? 'Plan approved. Contact the traveler to coordinate next steps.' : status === 'declined' ? 'Request declined. The traveler can submit an updated plan.' : 'Request marked as under review.');
     }));
     editor.querySelector('[data-quote-edit]').addEventListener('submit', event => {
       event.preventDefault();
+      if (!event.currentTarget.reportValidity()) return;
       const values = Object.fromEntries(new FormData(event.currentTarget));
       values.quotedAmount = values.quotedAmount === '' ? null : Number(values.quotedAmount);
       updateRequest(values, 'Advanced request details saved.');
