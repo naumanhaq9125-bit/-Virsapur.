@@ -4,7 +4,7 @@ window.VirsapurQuotesView = async function (panel, request, data, { hosted = fal
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[character]));
   const statuses = ['new', 'reviewing', 'quoted', 'confirmed', 'approved', 'declined', 'closed'];
-  const labels = {new:'New request',reviewing:'Under review',quoted:'Response available',confirmed:'Approved',approved:'Approved',declined:'Declined',closed:'Closed'};
+  const labels = {new:'New request',reviewing:'Under review',quoted:'Response available',confirmed:'Confirmed',approved:'Approved',declined:'Declined',closed:'Closed'};
   const places = new Map((data.heritagePlaces || []).map(place => [place.id, place.title]));
   const endpoint = id => hosted ? '/api/admin-custom-tour-quotes?id=' + encodeURIComponent(id) : '/api/admin/custom-tour-quotes/' + encodeURIComponent(id);
   let page = 1, items = [], selectedId = '';
@@ -25,6 +25,7 @@ window.VirsapurQuotesView = async function (panel, request, data, { hosted = fal
   clearFilters.textContent = 'Clear filters';
   filters.append(clearFilters);
   clearFilters.addEventListener('click', () => { filters.elements.query.value = ''; filters.elements.status.value = ''; page = 1; selectedId = ''; load(); });
+  filters.elements.status.addEventListener('change', () => { page = 1; selectedId = ''; load(); });
 
   async function load() {
     try {
