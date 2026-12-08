@@ -473,6 +473,17 @@ await writeFile(join(outputRoot,"robots.txt"),studioMode?"User-agent: *\nDisallo
 await writeFile(join(outputRoot,"route-manifest.json"),JSON.stringify({generatedAt:new Date().toISOString(),mode,siteOrigin,routes:routeManifest},null,2)+"\n");
 await writeFile(join(outputRoot,"search-index.json"),JSON.stringify(searchIndex,null,2)+"\n");
 await writeFile(join(outputRoot,"404.html"),notFound().replaceAll("../",""));
+// Hosted CMS records can reference any approved Media Library item after a
+// publish. Include every cleared local derivative in the production artifact,
+// not only images discovered while rendering the current static routes.
+if (!studioMode) {
+  for (const media of source.media || []) {
+    if (media.productionCleared !== true) continue;
+    for (const path of [media.src, media.derivatives?.webp640, media.derivatives?.webp1280]) {
+      if (isLocalAsset(path)) usedImagePaths.add(path);
+    }
+  }
+}
 await mkdir(join(outputRoot,"assets","maps"),{recursive:true}); await mkdir(join(outputRoot,"components"),{recursive:true}); await mkdir(join(outputRoot,"data"),{recursive:true});
 if(studioMode)await cp(join(root,"assets","optimized"),join(outputRoot,"assets","optimized"),{recursive:true});else{for(const record of heritagePlaces)if(isLocalAsset(record.image))usedImagePaths.add(record.image);for(const imagePath of usedImagePaths){await mkdir(dirname(join(outputRoot,imagePath)),{recursive:true});await cp(join(root,imagePath),join(outputRoot,imagePath));}} await cp(join(root,"assets","collaborators"),join(outputRoot,"assets","collaborators"),{recursive:true}); await cp(join(root,"assets","maps","pakistan-admin-1.js"),join(outputRoot,"assets","maps","pakistan-admin-1.js")); await cp(join(root,"assets","maps","runtime"),join(outputRoot,"assets","maps","runtime"),{recursive:true}); await cp(join(root,"components","heritage-map.js"),join(outputRoot,"components","heritage-map.js")); for(const file of ["world-context.js","administrative-snapshot.js","regions.js","districts.js"])await cp(join(root,"data",file),join(outputRoot,"data",file)); await writeFile(join(outputRoot,"data","heritage-places.js"),`window.VIRSAPUR_ATLAS_SCOPE_MEDIA=${JSON.stringify(atlasScopeMedia)};\nwindow.VIRSAPUR_HERITAGE_PLACES=${JSON.stringify(heritagePlaces.map(record=>({...record,...(isEligibleHeritagePlace(record)?{detailsPagePath:heritagePath(record)}:{})}))).replace(/</g,"\\u003c")};\nwindow.VIRSAPUR_HERITAGE_ASSIGNMENT_FAILURES=${JSON.stringify(preparedHeritage.failures)};\n`);
 const baseCss=await readFile(join(root,"styles.css"),"utf8"); const platformCss=await readFile(join(root,"src","platform.css"),"utf8"); const atlasCss=await readFile(join(root,"src","atlas-interface.css"),"utf8"); await writeFile(join(outputRoot,"styles.css"),`${baseCss}\n${platformCss}\n${atlasCss}\n${await readFile(join(root,"src","heritage-connections.css"),"utf8")}`); await cp(join(root,"app.js"),join(outputRoot,"app.js"));
