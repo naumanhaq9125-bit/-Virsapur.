@@ -37,6 +37,16 @@ const textBundle = (await Promise.all(textual.map(path => readFile(path, "utf8")
 const collections = ["stories","projects","programmes","events","people","testimonials","media"];
 const draftTitles = [];
 const publishedSource = [];
+const stagedCandidateTitles = new Set();
+if (hostedCms && process.env.CMS_PUBLICATION_VERSION) {
+  try {
+    const { createSupabaseProvider } = await import("../src/cms/providers/supabase.mjs");
+    const publication = await createSupabaseProvider().publicationVersion(process.env.CMS_PUBLICATION_VERSION);
+    if (publication?.candidate_data?.title) stagedCandidateTitles.add(publication.candidate_data.title);
+  } catch (error) {
+    fail("Staged publication metadata", error.message);
+  }
+}
 for (const name of collections) {
   const records = JSON.parse(await readFile(join(root, "content", "data", `${name}.json`), "utf8"));
   if (Array.isArray(records)) for (const item of records) {
@@ -44,7 +54,7 @@ for (const name of collections) {
     else if (item.status && item.title?.length >= 8) draftTitles.push(item.title);
   }
 }
-const draftOnlyTitles = draftTitles.filter(title => !publishedSource.some(record => record.includes(title)));
+const draftOnlyTitles = draftTitles.filter(title => !stagedCandidateTitles.has(title) && !publishedSource.some(record => record.includes(title)));
 const leakedTitles = draftOnlyTitles.filter(title => textBundle.includes(title));
 leakedTitles.length ? fail("Draft title leak scan", leakedTitles.join(" | ")) : pass("Draft title leak scan", `${draftTitles.length} non-public titles tested.`);
 const outputSecretMarkers = ["SUPABASE_SECRET_KEY","VERCEL_API_TOKEN","sb_secret_","service_role","cms_records","__Host-virsapur_access"].filter(marker => textBundle.includes(marker));
