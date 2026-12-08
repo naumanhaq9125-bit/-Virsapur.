@@ -24,6 +24,7 @@ export default { async fetch(request) {
     const { default: sharp } = await import("sharp");
     const payload = await request.json();
     const tripPhotoOwned = payload.tripPhotoOwned === true;
+    const ownedPhoto = tripPhotoOwned || payload.ownedPhoto === true;
     const mime = String(payload.mime || "").toLowerCase();
     const extension = allowed.get(mime);
     if (!extension) return json({ ok: false, error: "Upload a JPG, PNG, or WebP image." }, 415);
@@ -41,7 +42,7 @@ export default { async fetch(request) {
     const config = cmsConfig();
     await Promise.all([upload(config, originalPath, bytes, mime), uploadPublic(config, derivative640, small), uploadPublic(config, derivative1280, large)]);
     const publicBase = `${config.supabaseUrl}/storage/v1/object/public/${config.publicStorageBucket}`;
-    const item = { id, type: "image", status: "draft", src: `${publicBase}/${derivative1280}`, derivatives: { webp640: `${publicBase}/${derivative640}`, webp1280: `${publicBase}/${derivative1280}` }, storage: { visibility: "public", bucket: config.publicStorageBucket, originalBucket: config.privateStorageBucket, originalPath, derivativePaths: [derivative640, derivative1280] }, width: meta.width, height: meta.height, alt: payload.alt || "Trip photograph", caption: payload.caption || "", credit: tripPhotoOwned ? "Photo provided by Virsapur" : payload.credit || "", ...(tripPhotoOwned ? { license: "Photograph submitted with permission for Virsapur publication", sourceUrl: `${config.supabaseUrl}/storage/v1/object/authenticated/${config.privateStorageBucket}/${originalPath}`, approvedUsage: "Virsapur official trip pages", productionCleared: true } : {}), focalX: Number(payload.focalX ?? 50), focalY: Number(payload.focalY ?? 50), createdAt: new Date().toISOString(), createdBy: session.user.id };
+    const item = { id, type: "image", status: "draft", src: `${publicBase}/${derivative1280}`, derivatives: { webp640: `${publicBase}/${derivative640}`, webp1280: `${publicBase}/${derivative1280}` }, storage: { visibility: "public", bucket: config.publicStorageBucket, originalBucket: config.privateStorageBucket, originalPath, derivativePaths: [derivative640, derivative1280] }, width: meta.width, height: meta.height, alt: payload.alt || "Virsapur photograph", caption: payload.caption || "", credit: ownedPhoto ? "Photo provided by Virsapur" : payload.credit || "", ...(ownedPhoto ? { license: "Photograph submitted with permission for Virsapur publication", sourceUrl: `${config.supabaseUrl}/storage/v1/object/authenticated/${config.privateStorageBucket}/${originalPath}`, approvedUsage: payload.approvedUsage || (tripPhotoOwned ? "Virsapur official trip pages" : "Virsapur website publication"), productionCleared: true } : {}), focalX: Number(payload.focalX ?? 50), focalY: Number(payload.focalY ?? 50), createdAt: new Date().toISOString(), createdBy: session.user.id };
     const provider = createSupabaseProvider();
     const content = await provider.loadAll();
     await provider.save("media", [item, ...(content.media || [])], session.user.id);
