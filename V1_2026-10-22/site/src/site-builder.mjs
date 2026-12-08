@@ -33,6 +33,14 @@ const relationshipFixtures = studioMode ? JSON.parse(await readFile(join(root,"c
 const fixtures = Object.fromEntries(["stories","projects","programmes","events"].map(key=>[key,[...(existingFixtures[key]||[]),...(relationshipFixtures[key]||[])]]));
 const visible = records => studioMode ? records : records.filter(item => item.status === "published" && !item.demo);
 const programmes = visible([...fixtures.programmes,...programmesBase]);
+// Keep older or partially-filled programme records renderable during a hosted
+// build. Publishing still validates the required title/slug/summary fields,
+// while optional CTA data receives a safe contact fallback.
+for (const programme of programmes) {
+  if (!programme.cta || typeof programme.cta !== "object") programme.cta = {};
+  if (!programme.cta.target) programme.cta.target = "/contact?type=programme";
+  if (!programme.cta.label) programme.cta.label = "Learn more";
+}
 // Keep older or newly-created programme records build-safe. The editor permits
 // optional CTA metadata, but the public detail page must always have a usable
 // destination when a programme is published.
