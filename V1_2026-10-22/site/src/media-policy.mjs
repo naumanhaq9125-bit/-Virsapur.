@@ -1,5 +1,9 @@
 /** Local candidate media policy. Source/editorial Preview records are never changed. */
 export const BRAND_MEDIA = new Set(['assets/logo_full_slate.png','assets/logo_full_white.png']);
+// These portraits are supplied first-party assets for the People section. They
+// are not third-party editorial photography and therefore do not require an
+// external licence URL/credit before being included in the production build.
+export const FIRST_PARTY_MEDIA = new Set(['assets/founder-ahmad.jpg','assets/founder-altamash.jpeg']);
 export function isLocalAsset(value) { return typeof value==='string' && /^assets\/[a-z0-9_./ -]+$/i.test(value) && !value.split('/').includes('..'); }
 export function rightsCleared(record) { return !!record && record.productionCleared===true && !!(record.license||record.licence||record.imageLicense) && /^https?:\/\//.test(record.sourceUrl||record.imageSourceUrl||'') && !!(record.creator||record.credit||record.imageCredit); }
 const safePath=value=>isLocalAsset(value)||typeof value==='string'&&/^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/[a-z0-9_-]+\/[a-z0-9_./-]+$/i.test(value);
@@ -16,8 +20,9 @@ export function createMediaPolicy({media=[],overrides={},preview=false,defaultIm
     if(!preview) item=byId.get(overrides.placements?.[placement])||byId.get(overrides.replaces?.[item?.src])||item;
     if(!item)return null;
     const brand=BRAND_MEDIA.has(item.src);
-    const allowed=preview||(brand||rightsCleared(item))&&safePaths(item);
-    return {...item,allowed,productionCleared:brand||item.productionCleared===true};
+    const firstParty=FIRST_PARTY_MEDIA.has(item.src);
+    const allowed=preview||(brand||firstParty||rightsCleared(item))&&safePaths(item);
+    return {...item,allowed,productionCleared:brand||firstParty||item.productionCleared===true};
   }
   function heritage(records) {
     if(preview)return records;
