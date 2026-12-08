@@ -103,7 +103,7 @@
     if(!confirm(`Build a production candidate to ${unpublish?"unpublish":"publish"} this record? After verification, use Promote Live to finish.`))return false;
     window.scrollTo({top:0,behavior:"smooth"});
     saveState.textContent=unpublish?"Starting unpublish deployment…":"Validating and starting deployment…";
-    try{const result=await request("/api/publish",{method:"POST",body:JSON.stringify({collection,id,unpublish})});activePublishJobId=result.job.id;saveState.textContent=result.message;await load();return true;}catch(error){saveState.textContent="Publishing needs attention";alert(error.message);return false;}
+    try{const result=await request("/api/publish",{method:"POST",body:JSON.stringify({collection,id,unpublish})});activePublishJobId=result.job.id;saveState.textContent=result.message;await load();await pollPublishStatus();return true;}catch(error){saveState.textContent="Publishing needs attention";alert(error.message);return false;}
   }
   async function completeTripRemoval(jobId){
     try{
@@ -136,7 +136,9 @@
       activePublishJobId=job.id;
       pill.hidden=false;
       pill.disabled=autoRemoving||!(result.readyToPromote||uncertain);
-      pill.textContent=result.readyToPromote?(autoRemoving?"Verified · removing trip from live site…":"Verified · click to promote live"):uncertain?"Promotion uncertain · click to recheck":`Deployment: ${job.state}`;
+      const publishMessage=result.readyToPromote?(autoRemoving?"Verified · removing trip from live site…":"Verified · click to promote live"):uncertain?"Promotion uncertain · click to recheck":`Deployment: ${job.state}`;
+      pill.textContent=publishMessage;
+      document.querySelectorAll("[data-record-publish-status]").forEach(note=>{note.textContent=publishMessage;note.className=`notice record-publish-status record-publish-status--${job.state}`;});
       pill.title=job.error||job.deployment_url||"Exact versioned publishing job";
       pill.style.cursor=!autoRemoving&&(result.readyToPromote||uncertain)?"pointer":"default";
       pill.onclick=!autoRemoving&&(result.readyToPromote||uncertain)?async()=>{
@@ -403,6 +405,7 @@
     panel.querySelectorAll("[data-select]").forEach(button=>button.addEventListener("click",()=>{selected=button.dataset.select;recordsView(type);}));
     if(!current){panel.querySelector("[data-editor]").innerHTML='<p class="empty">Create the first record.</p>';return;}
     const fragment=editorTemplate.content.cloneNode(true);const form=fragment.querySelector("form");addSpecificFields(form,type,current);fillForm(form,type,current);panel.querySelector("[data-editor]").append(fragment);
+    if(isProduction){const note=document.createElement("p");note.className="notice record-publish-status";note.dataset.recordPublishStatus="";note.setAttribute("role","status");note.setAttribute("aria-live","polite");note.textContent="Save this record first. Publish builds a verified candidate; then use the Promote Live control above.";form.querySelector(".form-actions")?.before(note);}
     form.addEventListener("submit",async event=>{event.preventDefault();const validation=form.querySelector("[data-validation]");try{const updated=collectForm(form,type,current);const index=items.findIndex(i=>i.id===current.id);const next=[...items];next[index]=updated;if(await save(type,next)){unsavedRecordIds.delete(current.id);selected=updated.id;recordsView(type);}}catch(error){validation.textContent=error.message;}});
     if(isProduction){let autosaveTimer;form.addEventListener("input",()=>{clearTimeout(autosaveTimer);saveState.textContent="Unsaved draft changes";autosaveTimer=setTimeout(async()=>{try{const updated=collectForm(form,type,current);if(current.status!=="published"&&updated.status==="published"){saveState.textContent="Use Publish to move a draft live";return;}const index=items.findIndex(item=>item.id===current.id);const next=[...items];next[index]=updated;await request("/api/content",{method:"PUT",body:JSON.stringify({name:type,value:next})});data[type]=next;saveState.textContent="Draft autosaved · public site unchanged";}catch(error){saveState.textContent=`Autosave blocked: ${error.message}`;}},2500);});}
     form.querySelector("[data-duplicate]").addEventListener("click",async()=>{if(!window.VirsapurLocalEditor.canLeave(panel))return;const copy=structuredClone(current);copy.id=`${copy.type}-${Date.now()}`;copy.title=`${copy.title} — copy`;copy.slug=isProduction?`${copy.slug}-copy`:`${copy.slug}-copy-${Date.now()}`;copy.status="draft";if(!isProduction)copy.previousSlugs=[];if(await save(type,[copy,...items])){selected=copy.id;recordsView(type);}});
