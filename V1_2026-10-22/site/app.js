@@ -152,6 +152,17 @@
     const pagination = document.querySelector("[data-pagination]");
     const pageSize = 9;
     let page = 1;
+    const typeFilter = filters.find(input => input.dataset.filter === "type");
+    if (typeFilter && document.body.dataset.route === "/whats-on") {
+      // Keep the What’s On type choices aligned with the card metadata. Older
+      // generated pages used the broad `occurrence` value; replace it when the
+      // page boots so official trips and activities can be filtered separately.
+      typeFilter.replaceChildren(
+        new Option("All trips and activities", ""),
+        new Option("Official trips", "official-trip"),
+        new Option("Activities", "activity")
+      );
+    }
     const params = new URLSearchParams(location.search);
     if (search) search.value = params.get("q") || "";
     filters.forEach(input => { if (params.has(input.name || input.dataset.filter)) input.value = params.get(input.name || input.dataset.filter); });
@@ -178,7 +189,14 @@
       history.replaceState(null, "", `${location.pathname}${next.size ? `?${next}` : ""}${location.hash}`);
     };
     search?.addEventListener("input", () => { page = 1; update(); });
-    filters.forEach(input => input.addEventListener("input", () => { page = 1; update(); }));
+    filters.forEach(input => {
+      const applyFilter = () => { page = 1; update(); };
+      input.addEventListener("input", applyFilter);
+      // `change` is the reliable event for native selects (some browsers do not
+      // emit `input` for a keyboard selection). Keep both so every filter path
+      // updates consistently.
+      input.addEventListener("change", applyFilter);
+    });
     document.querySelector("[data-collection-filters]")?.addEventListener("reset", () => setTimeout(() => { page = 1; update(); }));
     update();
   }
