@@ -38,11 +38,16 @@ const collections = ["stories","projects","programmes","events","people","testim
 const draftTitles = [];
 const publishedSource = [];
 const stagedCandidateTitles = new Set();
+const collectCandidateTitles = value => {
+  if (!value || typeof value !== "object") return;
+  if (typeof value.title === "string" && value.title.length >= 8) stagedCandidateTitles.add(value.title);
+  for (const child of Array.isArray(value) ? value : Object.values(value)) collectCandidateTitles(child);
+};
 if (hostedCms && process.env.CMS_PUBLICATION_VERSION) {
   try {
     const { createSupabaseProvider } = await import("../src/cms/providers/supabase.mjs");
     const publication = await createSupabaseProvider().publicationVersion(process.env.CMS_PUBLICATION_VERSION);
-    if (publication?.candidate_data?.title) stagedCandidateTitles.add(publication.candidate_data.title);
+    collectCandidateTitles(publication?.candidate_data);
   } catch (error) {
     fail("Staged publication metadata", error.message);
   }
