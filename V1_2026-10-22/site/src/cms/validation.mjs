@@ -80,14 +80,14 @@ export function validateForPublish(collection, record) {
   const required = collection === "stories" ? ["title", "slug", "summary", "primaryCategoryId", "categoryIds", "seo", "body"]
     : collection === "archiveCategories" ? ["title", "slug", "summary", "description", "featuredImage", "seo"]
     : collection === "collaborators" ? ["name", "logo"]
-    : collection === "projects" ? ["title", "slug", "summary", "featuredImage", "seo", "body"]
+    : collection === "projects" ? ["title", "slug", "summary", "seo"]
     : collection === "events" ? ["title", "slug", "summary", "programmeId", "start", "registrationState", "location"]
     : collection === 'people' ? ['name','role','biography']
     : collection === 'testimonials' ? ['quote','attribution']
     : collection === 'media' ? ['src','alt'] : ["title", "slug", "summary"];
   const errors = required.filter(field => !record?.[field] || (Array.isArray(record[field]) && !record[field].length)).map(field => `${field} is required before publishing.`);
   if (["stories", "archiveCategories"].includes(collection) && record?.featuredImage && !record.featuredImage.alt) errors.push("Image alt text is required before publishing.");
-  if (["stories", "projects", "archiveCategories"].includes(collection) && (!record?.seo?.title || !record?.seo?.description)) errors.push("SEO title and description are required before publishing.");
+  if (["stories", "archiveCategories"].includes(collection) && (!record?.seo?.title || !record?.seo?.description)) errors.push("SEO title and description are required before publishing.");
   if (record?.demo === true) errors.push("Demo records cannot be published.");
   if(collection==='stories' && record?.editorialReviewRequired===true)errors.push('Complete editorial review before publishing this article.');
   if(collection==='stories' && record?.aiAssisted===true && !record?.references?.length)errors.push('AI-assisted articles require factual references before publishing.');

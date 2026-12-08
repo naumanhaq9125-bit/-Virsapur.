@@ -33,10 +33,23 @@ const relationshipFixtures = studioMode ? JSON.parse(await readFile(join(root,"c
 const fixtures = Object.fromEntries(["stories","projects","programmes","events"].map(key=>[key,[...(existingFixtures[key]||[]),...(relationshipFixtures[key]||[])]]));
 const visible = records => studioMode ? records : records.filter(item => item.status === "published" && !item.demo);
 const programmes = visible([...fixtures.programmes,...programmesBase]);
+// Keep older or newly-created programme records build-safe. The editor permits
+// optional CTA metadata, but the public detail page must always have a usable
+// destination when a programme is published.
+for (const programme of programmes) {
+  programme.cta = { type: "enquiry", label: "Enquire about this programme", target: "/contact?type=programme", ...(programme.cta || {}) };
+  programme.cta.label ||= "Enquire about this programme";
+  programme.cta.target ||= "/contact?type=programme";
+}
 const archiveCategories = visible(archiveCategoriesBase).sort((a,b)=>(a.sortOrder??999)-(b.sortOrder??999));
 const collaborators = visible(collaboratorsBase).sort((a,b)=>(a.sortOrder??999)-(b.sortOrder??999));
 const stories = visible([...fixtures.stories, ...storiesBase]);
 const projects = visible([...fixtures.projects, ...projectsBase]);
+for (const project of projects) {
+  project.seo = { title: `${project.title || "Project"} | Virsapur`, description: project.summary || "Virsapur project case study", ...(project.seo || {}) };
+  project.seo.title ||= `${project.title || "Project"} | Virsapur`;
+  project.seo.description ||= project.summary || "Virsapur project case study";
+}
 const events = visible([...fixtures.events, ...eventsBase]);
 const people = visible(peopleBase);
 const testimonials = visible(testimonialsBase);
@@ -65,9 +78,9 @@ for (const group of [programmesBase, storiesBase, projectsBase, eventsBase, arch
 }
 for (const item of [...programmesBase, ...storiesBase, ...projectsBase, ...eventsBase].filter(record => record.status === "published")) {
   const image = item.featuredImage?.src || item.featuredImage?.mediaId || item.featuredImage?.storage || item.image?.src || item.image?.mediaId || item.image?.storage;
-  const required = item.type === "programme" ? [item.title, item.slug, item.summary, item.body, item.seo?.title, item.seo?.description]
+  const required = item.type === "programme" ? [item.title, item.slug, item.summary, item.seo?.title, item.seo?.description]
     : item.type === "story" ? [item.title, item.slug, item.summary, item.body?.length, item.primaryCategoryId, item.categoryIds?.length, item.seo?.title, item.seo?.description]
-    : item.type === "project" ? [item.title, item.slug, item.summary, item.body?.length, image, item.seo?.title, item.seo?.description]
+    : item.type === "project" ? [item.title, item.slug, item.summary, item.seo?.title, item.seo?.description]
     : [item.programmeId, item.start, item.registrationState, item.location];
   if (required.some(value => !value)) throw new Error(`Published ${item.type || "record"} ${item.id} is incomplete.`);
 }
