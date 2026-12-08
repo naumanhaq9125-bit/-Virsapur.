@@ -14,6 +14,7 @@ const routes = [
   ["/api/auth-logout", () => import("../backend/vercel-handlers/auth-logout.js")],
   ["/api/auth-session", () => import("../backend/vercel-handlers/auth-session.js")],
   ["/api/content", () => import("../backend/vercel-handlers/content.js")],
+  ["/api/contact-enquiries", () => import("../backend/vercel-handlers/contact-enquiries.js")],
   ["/api/custom-tour-quotes", () => import("../backend/vercel-handlers/custom-tour-quotes.js")],
   ["/api/export", () => import("../backend/vercel-handlers/export.js")],
   ["/api/import", () => import("../backend/vercel-handlers/import.js")],

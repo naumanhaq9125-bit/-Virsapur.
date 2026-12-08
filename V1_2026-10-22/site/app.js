@@ -112,7 +112,7 @@
     const type = new URLSearchParams(location.search).get("type");
     const select = form.querySelector("select[name='type']");
     if (type && select && [...select.options].some(option => option.value === type)) select.value = type;
-    form.addEventListener("submit", event => {
+    form.addEventListener("submit", async event => {
       event.preventDefault();
       if (!form.checkValidity()) {
         form.reportValidity();
@@ -120,9 +120,18 @@
         return;
       }
       const connected = document.body.dataset.contactConnected === "true";
-      if (!connected && note) {
-        note.innerHTML = 'Online submissions are temporarily unavailable. Please email <a href="mailto:virsapur@gmail.com">virsapur@gmail.com</a>.';
-      }
+      if (!connected) { if (note) note.innerHTML = 'Online submissions are available on the hosted site. Please email <a href="mailto:virsapur@gmail.com">virsapur@gmail.com</a> from this preview.'; return; }
+      const button = form.querySelector("button[type=submit]");
+      if (button) button.disabled = true;
+      if (note) note.textContent = "Sending your enquiry…";
+      try {
+        const response = await fetch("/api/contact-enquiries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Your enquiry could not be sent.");
+        form.reset();
+        if (note) note.textContent = `Thanks — your enquiry was sent. Reference: ${result.receipt?.id || "received"}.`;
+      } catch (error) { if (note) note.textContent = error.message || "Your enquiry could not be sent. Please try again."; }
+      finally { if (button) button.disabled = false; }
     });
   }
 
