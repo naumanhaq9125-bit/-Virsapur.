@@ -48,15 +48,15 @@ export function createContactEnquiryHandler({ member = requireMember, admin = re
       requireMutationProtection(request);
       const id = url.searchParams.get('id') || '', input = await body(request), status = clean(input?.status, 20);
       if (!/^CE-[0-9a-f-]{36}$/i.test(id) || !STATUSES.has(status)) fail('Provide a valid enquiry and status.', 422);
-      if (typeof input?.internalNotes !== 'string' || input.internalNotes.length > 10000 || typeof input?.reply !== 'string' || input.reply.length > 10000) fail('Notes and reply must be text within 10,000 characters.', 422);
-      const reply = input.reply.trim(), internalNotes = input.internalNotes.trim();
+      if (typeof input?.internalNotes !== 'string' || input.internalNotes.length > 10000 || (input.reply !== undefined && (typeof input.reply !== 'string' || input.reply.length > 10000))) fail('Notes and reply must be text within 10,000 characters.', 422);
+      const internalNotes = input.internalNotes.trim();
       const previous = await cms.request('/rest/v1/contact_enquiries', { query: { select: 'member_user_id,reply,replied_at,replied_by,status', id: `eq.${id}`, limit: '1' } });
       if (!previous.length) fail('Enquiry not found.', 404);
+      const reply = input.reply === undefined ? previous[0].reply || '' : input.reply.trim();
       if (reply && !previous[0].member_user_id) fail('Legacy guest enquiries cannot receive a dashboard reply.', 422);
       if (status === 'replied' && !reply && !(previous[0].status === 'replied' && !previous[0].member_user_id)) fail('Write a reply before marking this enquiry as replied.', 422);
-      const savedStatus = reply && status !== 'closed' ? 'replied' : status;
       const changed = previous[0].reply !== reply;
-      const rows = await cms.request('/rest/v1/contact_enquiries', { method: 'PATCH', query: { id: `eq.${id}` }, body: { status: savedStatus, reply, internal_notes: internalNotes, replied_at: reply ? changed ? new Date().toISOString() : previous[0].replied_at : null, replied_by: reply ? changed ? session.user.id : previous[0].replied_by : null, updated_at: new Date().toISOString(), updated_by: session.user.id }, headers: { Prefer: 'return=representation' } });
+      const rows = await cms.request('/rest/v1/contact_enquiries', { method: 'PATCH', query: { id: `eq.${id}` }, body: { status, reply, internal_notes: internalNotes, replied_at: reply ? changed ? new Date().toISOString() : previous[0].replied_at : null, replied_by: reply ? changed ? session.user.id : previous[0].replied_by : null, updated_at: new Date().toISOString(), updated_by: session.user.id }, headers: { Prefer: 'return=representation' } });
       if (!rows.length) fail('Enquiry not found.', 404);
       return json({ ok: true, item: adminItem(rows[0]) });
     } catch (error) {
