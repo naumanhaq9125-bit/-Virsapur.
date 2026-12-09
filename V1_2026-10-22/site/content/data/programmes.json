@@ -1,7 +1,12 @@
 [
   {
     "id": "programme-heritage-tours",
-    "tour": {"enabled": true, "startLocation": "", "duration": "By itinerary", "bookingMode": "quote"},
+    "tour": {
+      "enabled": true,
+      "startLocation": "",
+      "duration": "By itinerary",
+      "bookingMode": "scheduled"
+    },
     "relatedHeritageIds": [],
     "type": "programme",
     "slug": "heritage-tours",
@@ -31,8 +36,8 @@
     },
     "cta": {
       "type": "enquiry",
-      "label": "Build a custom itinerary",
-      "target": "/tours/custom"
+      "label": "See official trips",
+      "target": "/whats-on"
     },
     "relatedStoryIds": [],
     "seo": {
@@ -81,7 +86,7 @@
     "cta": {
       "type": "enquiry",
       "label": "Discuss a workshop",
-      "target": "/contact?type=workshops"
+      "target": "/contact?type=Programme%20or%20experience&programme=cultural-and-educational-workshops"
     },
     "relatedStoryIds": [],
     "seo": {
@@ -130,7 +135,7 @@
     "cta": {
       "type": "enquiry",
       "label": "Discuss research or restoration",
-      "target": "/contact?type=research"
+      "target": "/contact?type=Research%20or%20project&programme=research-and-restoration-projects"
     },
     "relatedStoryIds": [],
     "seo": {
@@ -179,7 +184,7 @@
     "cta": {
       "type": "enquiry",
       "label": "Propose a collaboration",
-      "target": "/contact?type=collaboration"
+      "target": "/contact?type=Partnership&programme=cultural-events-and-collaborations"
     },
     "relatedStoryIds": [],
     "seo": {
@@ -196,8 +201,7 @@
       "label": "Propose a collaboration"
     },
     "scheduleNotes": ""
-  }
-,
+  },
   {
     "id": "programme-lahore-gates-mosques",
     "slug": "lahore-gates-mosques-and-city",
@@ -218,7 +222,7 @@
       "enabled": true,
       "startLocation": "",
       "duration": "Day itinerary proposal; timings confirmed with the quote",
-      "bookingMode": "quote"
+      "bookingMode": "scheduled"
     },
     "featuredImage": null,
     "practical": {
@@ -228,8 +232,8 @@
     },
     "cta": {
       "type": "enquiry",
-      "label": "Build a custom itinerary",
-      "target": "/tours/custom"
+      "label": "See official trips",
+      "target": "/whats-on"
     },
     "relatedStoryIds": [],
     "seo": {
@@ -266,7 +270,7 @@
       "enabled": true,
       "startLocation": "",
       "duration": "Multi-day proposal; duration agreed after route review",
-      "bookingMode": "quote"
+      "bookingMode": "scheduled"
     },
     "featuredImage": {
       "mediaId": "release-rohtas",
@@ -279,8 +283,8 @@
     },
     "cta": {
       "type": "enquiry",
-      "label": "Build a custom itinerary",
-      "target": "/tours/custom"
+      "label": "See official trips",
+      "target": "/whats-on"
     },
     "relatedStoryIds": [],
     "seo": {
@@ -318,7 +322,7 @@
       "enabled": true,
       "startLocation": "",
       "duration": "Multi-day proposal; duration and transport require review",
-      "bookingMode": "quote"
+      "bookingMode": "scheduled"
     },
     "featuredImage": null,
     "practical": {
@@ -328,8 +332,8 @@
     },
     "cta": {
       "type": "enquiry",
-      "label": "Build a custom itinerary",
-      "target": "/tours/custom"
+      "label": "See official trips",
+      "target": "/whats-on"
     },
     "relatedStoryIds": [],
     "seo": {

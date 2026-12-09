@@ -363,6 +363,14 @@ body[data-route="/heritage-map"] .map-app{margin-top:34px}
 .contact-composition form{padding:30px;border-top:2px solid var(--terracotta);background:var(--surface-soft)}
 .contact-composition form label:nth-child(n+3),.contact-composition .form-note{grid-column:1/-1}
 .contact-composition form .button{justify-self:start}
+.contact-composition [hidden]{display:none!important}
+.contact-form-shell{border:1px solid var(--line);border-top:3px solid var(--terracotta);background:var(--surface-soft);box-shadow:0 14px 35px rgba(37,31,24,.06)}
+.contact-form-heading{padding:28px 30px 0}.contact-form-heading h2{margin:6px 0 8px;font:600 32px/1.1 var(--serif)}.contact-form-heading p:last-child{max-width:56ch;color:var(--muted)}
+.contact-composition .contact-form-shell form{border:0;padding-top:20px}.contact-composition .contact-form-shell form label{grid-column:1/-1}
+.contact-signin{padding:25px 30px 32px}.contact-signin p{margin:0 0 16px}
+.contact-account{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px;background:var(--surface);border:1px solid var(--line);font-size:14px}.contact-account span{color:var(--muted)}.contact-account a{margin-left:auto}
+.contact-composition textarea{resize:vertical;min-height:150px}.contact-composition input:focus-visible,.contact-composition select:focus-visible,.contact-composition textarea:focus-visible{outline:2px solid var(--terracotta);outline-offset:2px}
+.member-enquiries-list{display:grid;gap:18px}.member-enquiry-card{padding:24px;border:1px solid var(--line);background:var(--surface)}.member-enquiry-heading{display:flex;align-items:start;justify-content:space-between;gap:18px}.member-enquiry-heading h2{font:600 clamp(23px,2.5vw,31px)/1.1 var(--serif);margin:4px 0 0}.member-enquiry-meta{color:var(--muted);font-size:14px}.member-enquiry-message,.member-enquiry-reply p{white-space:pre-wrap;overflow-wrap:anywhere}.member-enquiry-reply{margin-top:22px;padding:18px 20px;border-left:3px solid var(--terracotta);background:var(--surface-soft)}.member-enquiry-reply p{margin:8px 0}.member-enquiry-reply small{color:var(--muted)}
 
 body[data-route="/search"] .search-page{padding-top:18px}
 .search-page>label{display:block;margin-bottom:10px;font:650 12px/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase}

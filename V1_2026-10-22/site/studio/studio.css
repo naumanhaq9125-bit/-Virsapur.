@@ -156,3 +156,4 @@
   .booking-admin-filter{align-items:stretch;flex-direction:column}
   .booking-admin-filter select{width:100%}
 }
+.contact-enquiry-card{display:grid;gap:14px}.contact-enquiry-card header{display:flex;align-items:start;justify-content:space-between;gap:18px}.contact-enquiry-card header small{display:block;margin-top:5px;color:#6b696d}.contact-enquiry-card>p{white-space:pre-wrap;overflow-wrap:anywhere}.contact-enquiry-card label{display:grid;gap:7px;font-weight:600}.contact-enquiry-card textarea{width:100%;min-height:80px;resize:vertical;font:inherit;font-weight:400;padding:10px}.contact-enquiry-card [data-contact-save]{justify-self:start}.contact-enquiry-card [role=status]{margin:0;color:#4f6b57}.contact-enquiry-card select{min-width:135px}@media(max-width:760px){.contact-enquiry-card header{display:grid}}

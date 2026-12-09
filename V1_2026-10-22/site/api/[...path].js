@@ -21,6 +21,7 @@ const routes = [
   ["/api/media", () => import("../backend/vercel-handlers/media.js")],
   ["/api/media-preview", () => import("../backend/vercel-handlers/media-preview.js")],
   ["/api/member/places", () => import("../backend/vercel-handlers/member/places.js")],
+  ["/api/member/contact-enquiries", () => import("../backend/vercel-handlers/member/contact-enquiries.js")],
   ["/api/member/trip-bookings", () => import("../backend/vercel-handlers/member/trip-bookings.js")],
   ["/api/member/trips", () => import("../backend/vercel-handlers/member/trips.js")],
   ["/api/member-session", () => import("../backend/vercel-handlers/member-session.js")],

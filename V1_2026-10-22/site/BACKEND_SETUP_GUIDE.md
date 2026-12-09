@@ -14,7 +14,7 @@ The public website can deploy as a static build. Hosted member data, admin editi
 6. Set the Vercel environment values, first with hosted mutation flags disabled. Protect Preview deployments and verify the domain/canonical URL.
 7. Test the member and Admin flows in a Preview deployment with test accounts, then enable quote and booking flags.
 8. Set up Stripe's deployed webhook and test checkout, expiry, retry and admin decisions using Stripe test mode before enabling live payments.
-9. Before enabling the public contact form, apply `backend/supabase/migrations/20261208190000_contact_enquiries.sql` to the **same Supabase project referenced by the deployed `SUPABASE_URL`**. Confirm `to_regclass('public.contact_enquiries')` returns `contact_enquiries`, then submit a test enquiry from the hosted contact page and check that it appears in the Admin inbox. If the table exists but the API still reports it missing, run `notify pgrst, 'reload schema';` in that project's SQL Editor and retry.
+9. Apply `backend/supabase/migrations/20261208190000_contact_enquiries.sql`, then `backend/supabase/migrations/20261209120000_member_contact_enquiries.sql`, to the **same Supabase project referenced by the deployed `SUPABASE_URL`**. The second migration adds member ownership, subjects and dashboard replies to an existing table. Apply it before deploying this code. Confirm `to_regclass('public.contact_enquiries')` returns `contact_enquiries`, then sign in as a member, send a hosted Contact enquiry, reply in Admin → Contact Enquiries, and check the reply in My enquiries. If PostgREST still reports a missing table or column, run `notify pgrst, 'reload schema';` in that project's SQL Editor and retry.
 
 ## Secrets and environment values
 

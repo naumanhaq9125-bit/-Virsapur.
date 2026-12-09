@@ -110,8 +110,12 @@
   if (form) {
     const note = form.querySelector("[data-form-note]");
     const type = new URLSearchParams(location.search).get("type");
+    const programme = new URLSearchParams(location.search).get("programme");
     const select = form.querySelector("select[name='type']");
-    if (type && select && [...select.options].some(option => option.value === type)) select.value = type;
+    const typeAlias={workshops:'Programme or experience',research:'Research or project',collaboration:'Partnership'};
+    const chosenType=typeAlias[type]||type;
+    if (chosenType && select && [...select.options].some(option => option.value === chosenType)) select.value = chosenType;
+    if (programme && /^[a-z0-9-]{1,80}$/.test(programme)) form.elements.subject.value = `About ${programme.replace(/-/g,' ')}`;
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (!form.checkValidity()) {
@@ -121,6 +125,8 @@
       }
       const connected = document.body.dataset.contactConnected === "true";
       if (!connected) { if (note) note.innerHTML = 'Online submissions are available on the hosted site. Please email <a href="mailto:virsapur@gmail.com">virsapur@gmail.com</a> from this preview.'; return; }
+      const session=window.virsapurAuthReady?await window.virsapurAuthReady:null;
+      if(!session){location.assign(`/login/?next=${encodeURIComponent(location.pathname+location.search)}`);return;}
       const button = form.querySelector("button[type=submit]");
       if (button) button.disabled = true;
       if (note) note.textContent = "Sending your enquiry…";
@@ -129,7 +135,7 @@
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || "Your enquiry could not be sent.");
         form.reset();
-        if (note) note.textContent = `Thanks — your enquiry was sent. Reference: ${result.receipt?.id || "received"}.`;
+        if (note) { note.replaceChildren(document.createTextNode(`Thanks — your enquiry was sent. Reference: ${result.receipt?.id || "received"}. `)); const link=document.createElement('a');link.href='/profile/enquiries/';link.textContent='Track it in My enquiries';note.append(link); }
       } catch (error) { if (note) note.textContent = error.message || "Your enquiry could not be sent. Please try again."; }
       finally { if (button) button.disabled = false; }
     });
@@ -412,6 +418,8 @@
   ============================================================ */
   const signupForm = $('virsapur-signup-form');
   if (signupForm) {
+    const next=new URLSearchParams(location.search).get('next');
+    if(next&&next.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')){signupForm.dataset.redirect=next;const signIn=signupForm.closest('.auth-form-inner')?.querySelector('.auth-switch a');if(signIn)signIn.href+=`?next=${encodeURIComponent(next)}`;}
     const nameField   = $('signup-field-name');
     const emailField  = $('signup-field-email');
     const passField   = $('signup-field-password');
@@ -488,7 +496,7 @@
     if (requestedNext) {
       try {
         const target = new URL(requestedNext, window.location.href);
-        if (target.origin === window.location.origin && target.pathname.startsWith('/') && !target.pathname.startsWith('//')) loginForm.dataset.redirect = `${target.pathname}${target.search}${target.hash}`;
+        if (target.origin === window.location.origin && target.pathname.startsWith('/') && !target.pathname.startsWith('//') && !requestedNext.includes('\\')) {loginForm.dataset.redirect = `${target.pathname}${target.search}${target.hash}`;const signUp=loginForm.closest('.auth-form-inner')?.querySelector('.auth-switch a');if(signUp)signUp.href+=`?next=${encodeURIComponent(loginForm.dataset.redirect)}`;}
       } catch {}
     }
     const emailField = $('login-field-email');
@@ -532,13 +540,21 @@
   let session=null;
   try{session=(await authRequest('/api/auth/session')).user;}catch{}
   resolveAuthReady(session);
+  const contactForm=document.querySelector('[data-contact-form]');
+  if(contactForm){
+    const signIn=document.querySelector('[data-contact-signin]');
+    contactForm.hidden=!session;
+    if(signIn){signIn.hidden=!!session;const link=signIn.querySelector('a');if(link)link.href=`/login/?next=${encodeURIComponent(location.pathname+location.search)}`;}
+    if(session){const identity=contactForm.querySelector('[data-contact-identity]');if(identity)identity.textContent=`${session.fullName||'Member'} · ${session.email||''}`;}
+  }
   // Every dashboard page renders the same sidebar, so load its badges from
   // the account APIs on every route (the overview page is not the source of
   // truth for counts).
   const setMemberCount=(selector,value)=>document.querySelectorAll(selector).forEach(node=>{node.textContent=String(value);});
   if(session){
     const countRequest=async(path)=>{const response=await fetch(path,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw new Error(`Could not load ${path}`);return response.json();};
-    Promise.allSettled([countRequest('/api/member/places'),countRequest('/api/member/trips'),countRequest('/api/saved-articles'),countRequest('/api/member/trip-bookings')]).then(([placesResult,tripsResult,articlesResult,bookingsResult])=>{
+    const enquiryCount=async()=>{let total=0;for(let page=0;page<1000;page++){const result=await countRequest(`/api/member/contact-enquiries?page=${page}`);total+=(result.items||[]).length;if(result.nextPage===null)break;}return total;};
+    Promise.allSettled([countRequest('/api/member/places'),countRequest('/api/member/trips'),countRequest('/api/saved-articles'),countRequest('/api/member/trip-bookings'),enquiryCount()]).then(([placesResult,tripsResult,articlesResult,bookingsResult,enquiriesResult])=>{
       if(placesResult.status==='fulfilled'){
         setMemberCount('[data-wishlist-count]',placesResult.value.wishlist?.length||0);
         setMemberCount('[data-visited-count]',placesResult.value.visited?.length||0);
@@ -550,9 +566,10 @@
       }
       if(articlesResult.status==='fulfilled')setMemberCount('[data-saved-articles-count]',(articlesResult.value.items||[]).length);
       if(bookingsResult.status==='fulfilled')setMemberCount('[data-member-bookings-count]',(bookingsResult.value.items||[]).length);
+      if(enquiriesResult.status==='fulfilled')setMemberCount('[data-member-enquiries-count]',enquiriesResult.value);
     });
   }else{
-    setMemberCount('[data-wishlist-count], [data-visited-count], [data-member-trips-count], [data-completed-trips-count], [data-saved-articles-count], [data-member-bookings-count]','0');
+    setMemberCount('[data-wishlist-count], [data-visited-count], [data-member-trips-count], [data-completed-trips-count], [data-saved-articles-count], [data-member-bookings-count], [data-member-enquiries-count]','0');
   }
   const savedArticleIds = new Set();
   const bookmarkHeaders = {};
