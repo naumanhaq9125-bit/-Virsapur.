@@ -18,3 +18,4 @@ alter table public.contact_enquiries enable row level security;
 revoke all on public.contact_enquiries from public, anon, authenticated;
 grant select, insert, update on public.contact_enquiries to service_role;
 commit;
+notify pgrst, 'reload schema';

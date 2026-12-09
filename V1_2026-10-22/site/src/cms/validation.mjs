@@ -15,6 +15,7 @@ export function validateHeritageComponents(record) {
     const label=component.name||component.id||record.id;
     const missingLatitude=component.latitude==null,missingLongitude=component.longitude==null;
     if(missingLatitude&&missingLongitude){if(component.coordinateStatus!=='missing-at-source')errors.push(`${label}: missing coordinates must be explicitly marked missing-at-source.`);continue;}
+    if(component.coordinateStatus==='missing-at-source')errors.push(`${label}: coordinates were entered, but verification is still marked missing-at-source. Choose a verified source before saving.`);
     if(missingLatitude||missingLongitude||!Number.isFinite(component.latitude)||!Number.isFinite(component.longitude)||Math.abs(component.latitude)>90||Math.abs(component.longitude)>180)errors.push(`${label}: latitude and longitude must both be finite numbers within -90..90 and -180..180.`);
   }
   return errors;

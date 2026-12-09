@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+import {gzipSync} from 'node:zlib';
+import {CONTENT_FILES,createContentExport,decodeContentImportPayload,validateContentImport} from '../backend/content-contract.mjs';
+import {validateHeritageComponents} from '../src/cms/validation.mjs';
+import {prepareHeritageRecords} from '../src/heritage-spatial.mjs';
+import {createMediaPolicy} from '../src/media-policy.mjs';
+
+const root=fileURLToPath(new URL('..',import.meta.url));
+const content=Object.fromEntries(await Promise.all(Object.entries(CONTENT_FILES).map(async([name,file])=>[name,JSON.parse(await readFile(join(root,'content','data',`${file}.json`),'utf8'))])));
+const bundle=createContentExport(content,{exportedAt:'2026-01-01T00:00:00.000Z'});
+console.log(`Backup size: ${Buffer.byteLength(JSON.stringify(bundle))} compact bytes; ${Buffer.byteLength(JSON.stringify(bundle,null,2))} download bytes.`);
+const compressed={format:'virsapur-compressed-import/v1',data:gzipSync(JSON.stringify(bundle,null,2)).toString('base64')};
+assert.deepEqual(decodeContentImportPayload(compressed),bundle);
+assert.ok(Buffer.byteLength(JSON.stringify(compressed))<4_000_000,'Compressed backup must fit the hosted upload limit.');
+assert.throws(()=>decodeContentImportPayload({...compressed,data:'invalid'}),/could not be decoded/);
+const groups=validateContentImport(bundle);
+assert.equal(groups.stories.length,content.stories.length);
+assert.equal(groups.archiveCategories.length,content.archiveCategories.length);
+assert.equal(groups.programmes.length,content.programmes.length);
+assert.equal(groups.projects.length,content.projects.length);
+assert.throws(()=>validateContentImport({...bundle,records:bundle.records.slice(1)}),/checksum|counts/);
+assert.throws(()=>validateContentImport({...bundle,checksum:'sha256:bad'}),/checksum/);
+assert.throws(()=>validateContentImport({...bundle,records:[...bundle.records,{...bundle.records[0]}]}),/duplicate|mismatched/);
+
+const point={id:'test',components:[{id:'point',name:'Point',latitude:31.6,longitude:74.3,coordinateStatus:'missing-at-source'}]};
+assert.match(validateHeritageComponents(point).join(' '),/verification is still marked missing-at-source/);
+point.components[0].coordinateStatus='verified-source';
+assert.deepEqual(validateHeritageComponents(point),[]);
+const mapped=content.heritagePlaces.find(record=>record.components?.some(component=>component.latitude!=null&&component.longitude!=null&&component.coordinateStatus!=='missing-at-source'));
+const assignment=(await prepareHeritageRecords(root,[mapped])).records[0];
+assert.ok(assignment.components.some(component=>component.districtIds?.length),'A sourced point must resolve into the map geography.');
+
+const media={id:'media-test',src:'https://example.supabase.co/storage/v1/object/public/media/derived/test-1280.webp',derivatives:{webp640:'https://example.supabase.co/storage/v1/object/public/media/derived/test-640.webp',webp1280:'https://example.supabase.co/storage/v1/object/public/media/derived/test-1280.webp'},alt:'Project photograph',credit:'Photo provided by Virsapur',sourceUrl:'https://example.supabase.co/storage/v1/object/authenticated/media/original/test.webp',license:'Permission granted',productionCleared:true};
+const selected=createMediaPolicy({media:[media]}).resolve({mediaId:media.id});
+assert.equal(selected.allowed,true);
+assert.equal(selected.derivatives.webp1280,media.src);
+console.log('Editor pipeline checks passed: content export/import, map point verification, cleared project media.');

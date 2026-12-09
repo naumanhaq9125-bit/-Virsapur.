@@ -44,5 +44,11 @@ export default { async fetch(request) {
     const rows = await cms.request('/rest/v1/contact_enquiries', { method: 'PATCH', query: { id: `eq.${id}` }, body: { status, internal_notes: internalNotes, updated_at: new Date().toISOString(), updated_by: session.user.id }, headers: { Prefer: 'return=representation' } });
     if (!rows.length) throw Object.assign(new Error('Enquiry not found.'), { status: 404 });
     return json({ ok: true, item: item(rows[0]) });
-  } catch (error) { return handleError(error); }
+  } catch (error) {
+    if (error?.code === 'PGRST205') {
+      console.error('Contact enquiry storage is not available in the configured Supabase project.', { code: error.code, upstreamStatus: error.upstreamStatus });
+      return json({ ok: false, error: 'The enquiry form is temporarily unavailable. Please email virsapur@gmail.com.' }, 503);
+    }
+    return handleError(error);
+  }
 } };
