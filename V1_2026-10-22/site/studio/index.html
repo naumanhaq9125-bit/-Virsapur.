@@ -72,7 +72,6 @@
         <label>District stable ID<input name="districtId" placeholder="e.g. punjab-lahore"></label>
         <label>Author<input name="author"></label>
         <label>Publication date<input name="publishedAt" type="date"></label>
-        <fieldset class="wide cover-image-editor" data-cover-editor><legend>Cover photograph</legend><p>This image appears on the card and at the top of the detail page. Add other detail photos in the body below.</p><label>Choose from Media Library<select name="coverMedia"><option value="">No cover image</option></select></label><div class="cover-image-preview" data-cover-preview></div><details data-cover-advanced><summary>Legacy image path, alt text and focal point</summary><div class="field-grid"><label class="wide">Image path or URL<input name="imageSrc" placeholder="assets/…"></label><label class="wide">Alt text<input name="imageAlt"></label><label>Focal point X (0–100)<input name="focalX" type="number" min="0" max="100"></label><label>Focal point Y (0–100)<input name="focalY" type="number" min="0" max="100"></label></div></details></fieldset>
         <div class="wide block-editor" data-block-editor>
           <div class="block-editor-heading"><div><strong>Detail content (optional)</strong><small>Add sections or photos here. If empty, the summary appears on the detail page.</small></div><button type="button" data-add-block>Add block</button></div>
           <div data-block-list></div>
@@ -85,6 +84,6 @@
       <div class="validation" data-validation aria-live="polite"></div>
     </form>
   </template>
-  <script src="studio.js?v=cover-persistence-v5" defer></script>
+  <script src="studio.js?v=computer-cover-v6" defer></script>
 </body>
 </html>
