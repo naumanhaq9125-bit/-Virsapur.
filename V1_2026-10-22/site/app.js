@@ -111,11 +111,13 @@
     const note = form.querySelector("[data-form-note]");
     const type = new URLSearchParams(location.search).get("type");
     const programme = new URLSearchParams(location.search).get("programme");
+    const trip = new URLSearchParams(location.search).get("trip");
     const select = form.querySelector("select[name='type']");
-    const typeAlias={workshops:'Programme or experience',research:'Research or project',collaboration:'Partnership'};
+    const typeAlias={workshops:'Programme or experience',research:'Research or project',collaboration:'Partnership',programme:'Programme or experience',trip:'General'};
     const chosenType=typeAlias[type]||type;
     if (chosenType && select && [...select.options].some(option => option.value === chosenType)) select.value = chosenType;
     if (programme && /^[a-z0-9-]{1,80}$/.test(programme)) form.elements.subject.value = `About ${programme.replace(/-/g,' ')}`;
+    if (trip && /^[a-z0-9-]{1,80}$/.test(trip)) form.elements.subject.value = `Question about ${trip.replace(/-/g,' ')}`;
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (!form.checkValidity()) {
