@@ -74,17 +74,17 @@
         <label>Publication date<input name="publishedAt" type="date"></label>
         <fieldset class="wide cover-image-editor" data-cover-editor><legend>Cover photograph</legend><p>This image appears on the card and at the top of the detail page. Add other detail photos in the body below.</p><label>Choose from Media Library<select name="coverMedia"><option value="">No cover image</option></select></label><div class="cover-image-preview" data-cover-preview></div><details data-cover-advanced><summary>Legacy image path, alt text and focal point</summary><div class="field-grid"><label class="wide">Image path or URL<input name="imageSrc" placeholder="assets/…"></label><label class="wide">Alt text<input name="imageAlt"></label><label>Focal point X (0–100)<input name="focalX" type="number" min="0" max="100"></label><label>Focal point Y (0–100)<input name="focalY" type="number" min="0" max="100"></label></div></details></fieldset>
         <div class="wide block-editor" data-block-editor>
-          <div class="block-editor-heading"><div><strong>Article body</strong><small>Build the page with structured content blocks.</small></div><button type="button" data-add-block>Add block</button></div>
+          <div class="block-editor-heading"><div><strong>Detail content (optional)</strong><small>Add sections or photos here. If empty, the summary appears on the detail page.</small></div><button type="button" data-add-block>Add block</button></div>
           <div data-block-list></div>
         </div>
-        <label class="wide">SEO title<input name="seoTitle"></label>
-        <label class="wide">SEO description<textarea name="seoDescription" rows="3"></textarea></label>
+        <label class="wide">SEO title (optional; uses the title)<input name="seoTitle"></label>
+        <label class="wide">SEO description (optional; uses the summary)<textarea name="seoDescription" rows="3"></textarea></label>
         <div class="wide record-history" data-record-history></div>
       </div>
       <div class="form-actions"><button class="primary" type="submit">Save draft</button><button type="button" data-publish>Publish</button><button type="button" data-unpublish>Unpublish</button><button type="button" data-duplicate>Duplicate</button><button type="button" data-archive>Archive</button><a data-record-preview target="preview-frame">Preview ↗</a></div>
       <div class="validation" data-validation aria-live="polite"></div>
     </form>
   </template>
-  <script src="studio.js?v=hosted-trip-publication-v4" defer></script>
+  <script src="studio.js?v=cover-persistence-v5" defer></script>
 </body>
 </html>

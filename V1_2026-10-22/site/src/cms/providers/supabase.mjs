@@ -1,6 +1,7 @@
 import { cmsConfig, assertProductionConfig } from "../config.mjs";
 import { validateCollection, validateForPublish, validateSingleton } from "../validation.mjs";
 import { CONTENT_COLLECTIONS, CONTENT_SINGLETONS } from "../../../backend/content-contract.mjs";
+import { isDeepStrictEqual } from "node:util";
 
 function encodeQuery(query = {}) {
   const params = new URLSearchParams();
@@ -45,9 +46,9 @@ export function createSupabaseProvider(options = {}) {
     throw new Error("CMS collection exceeds the bounded import limit.");
   }
   async function writeBatches(table, rows, options = {}) {
-    let batch=[],bytes=2;
-    const flush=async()=>{if(batch.length)await rest(table,{...options,method:"POST",body:batch});batch=[];bytes=2;};
-    for(const row of rows){const size=Buffer.byteLength(JSON.stringify(row),"utf8")+1;if(size>524288)throw Object.assign(new Error("A CMS record exceeds the 512 KiB save limit."),{status:413});if(batch.length>=100||bytes+size>524288)await flush();batch.push(row);bytes+=size;}await flush();
+    let batch=[],bytes=2;const returned=[];
+    const flush=async()=>{if(batch.length){const result=await rest(table,{...options,method:"POST",body:batch});if(options.verifyRows){if(!Array.isArray(result))throw new Error("The database did not confirm the saved records.");returned.push(...result);}}batch=[];bytes=2;};
+    for(const row of rows){const size=Buffer.byteLength(JSON.stringify(row),"utf8")+1;if(size>524288)throw Object.assign(new Error("A CMS record exceeds the 512 KiB save limit."),{status:413});if(batch.length>=100||bytes+size>524288)await flush();batch.push(row);bytes+=size;}await flush();return returned;
   }
   const rpc = (name, body) => request(`/rest/v1/rpc/${name}`, { method: "POST", body, headers: { Prefer: "return=representation" } });
   const audit = (action, actorId, detail = {}) => rest("cms_audit_log", { method: "POST", body: { action, actor_id: actorId, detail }, headers: { Prefer: "return=minimal" } });
@@ -112,7 +113,9 @@ export function createSupabaseProvider(options = {}) {
         const now = new Date().toISOString();
         const changedIds = new Set(changed.map(row=>row.id));
         const rows = value.filter(data=>!existingById.has(data.id)||changedIds.has(data.id)).map(data => ({ collection: name, id: data.id, slug: data.slug || null, status: data.status === "published" ? "published" : (data.status || "draft"), data, updated_at: now, updated_by: actorId }));
-        await writeBatches("cms_records", rows, {query: { on_conflict: "collection,id" }, headers: { Prefer: "resolution=merge-duplicates,return=minimal" }});
+        const stored=await writeBatches("cms_records", rows, {query: { on_conflict: "collection,id" }, headers: { Prefer: "resolution=merge-duplicates,return=representation" }, verifyRows:true});
+        const confirmed=new Map(stored.map(row=>[row.id,row]));
+        if(stored.length!==rows.length||rows.some(row=>!isDeepStrictEqual(confirmed.get(row.id)?.data,JSON.parse(JSON.stringify(row.data)))))throw new Error("The database did not confirm the saved content. Reload the editor before publishing.");
       } else {
         const errors = validateSingleton(name, value);
         if (errors.length) throw Object.assign(new Error(errors.join("\n")), { status: 422, errors });
@@ -120,7 +123,8 @@ export function createSupabaseProvider(options = {}) {
         if (current[0]) await rest("cms_revisions", { method: "POST", body: { collection: "singletons", record_id: name, data: current[0].data, status: current[0].status, actor_id: actorId, reason: "save" }, headers: { Prefer: "return=minimal" } });
         await rest("cms_singletons", { method: "POST", query: { on_conflict: "key" }, body: { key: name, data: value, status: current[0]?.status || "draft", updated_at: new Date().toISOString(), updated_by: actorId }, headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
       }
-      await audit("content.saved", actorId, { name });
+      try { await audit("content.saved", actorId, { name }); }
+      catch (error) { console.error("Content was saved but its audit entry failed.", { name, message: error.message }); }
       return { ok: true };
     },
     async archiveOfficialTrip(id, actorId) {

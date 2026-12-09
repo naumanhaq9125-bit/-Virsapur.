@@ -78,12 +78,6 @@ function validate(name,value,heritageRecords=[]){
           if(!component.id||!component.name)errors.push(`${record.title||record.id}: every component needs an ID and name.`);
         }
       }
-      if(record.status==="published"){
-        const fields=name==="stories"?["title","slug","summary","primaryCategoryId","categoryIds","seo","body"]:name==="archiveCategories"?["title","slug","summary","description","featuredImage","seo"]:name==="collaborators"?["name","logo"]:name==="projects"?["title","slug","summary","seo"]:name==="events"?["programmeId","start","registrationState","location"]:name==="people"?["name","role","biography"]:name==="testimonials"?["quote","attribution"]:name==="media"?["src","alt"]:["title","slug","summary"];
-        for(const field of fields)if(!record[field]||(Array.isArray(record[field])&&!record[field].length))errors.push(`${record.title||record.id}: ${field} is required before publishing.`);
-        if(["stories","archiveCategories"].includes(name)&&record.featuredImage&&!record.featuredImage.alt)errors.push(`${record.title||record.id}: image alt text is required before publishing.`);
-        if(["stories","archiveCategories"].includes(name)&&(!record.seo?.title||!record.seo?.description))errors.push(`${record.title||record.id}: SEO title and description are required before publishing.`);
-      }
     }
   }
   if(name==="site"&&!value.navigation?.some(item=>item.id==="home"&&item.visible!==false&&item.route==="/"))errors.push("Home is a protected navigation item and must remain visible at /.");

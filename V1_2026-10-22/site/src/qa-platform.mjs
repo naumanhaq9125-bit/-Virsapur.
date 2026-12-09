@@ -5,12 +5,20 @@ const root=decodeURIComponent(new URL("..",import.meta.url).pathname.replace(/^\
 const mode=process.argv.find(v=>v.startsWith("--mode="))?.split("=")[1]||"production";
 const output=process.env.VIRSAPUR_OUTPUT_DIR?resolve(process.env.VIRSAPUR_OUTPUT_DIR):join(root,mode==="production"?"dist-production":"dist-demo");
 const outputRelative=relative(resolve(root),output);if(outputRelative.startsWith("..")||isAbsolute(outputRelative))throw new Error("QA output must stay inside the Virsapur project.");
-const errors=[];const warnings=[];const titles=new Map();
+const errors=[];const warnings=[];const titles=new Map();const coverCards=new Map();const coverDetails=new Map();
 async function filesUnder(dir){const result=[];for(const name of await readdir(dir)){const path=join(dir,name);const info=await stat(path);if(info.isDirectory())result.push(...await filesUnder(path));else result.push(path);}return result;}
 const files=await filesUnder(output);const htmlFiles=files.filter(f=>f.endsWith(".html"));const manifest=JSON.parse(await readFile(join(output,"route-manifest.json"),"utf8"));
 const routeFor=file=>{const rel=relative(output,file).split(sep).join("/");if(rel==="index.html")return "/";if(rel==="404.html")return "/404-file";return `/${rel.replace(/\/index\.html$/,"")}`;};
 for(const file of htmlFiles){
   const html=await readFile(file,"utf8");const route=routeFor(file);const admin=route==="/admin"||route.startsWith("/admin/");const redirect=/http-equiv="refresh"/.test(html);const title=html.match(/<title>(.*?)<\/title>/s)?.[1];const description=html.match(/<meta name="description" content="([^"]*)"/)?.[1];const robots=html.match(/<meta name="robots" content="([^"]*)"/)?.[1];const h1=(html.match(/<h1(?:\s|>)/g)||[]).length;
+  const base=`https://virsapur.invalid${route==="/"?"/":`${route}/`}`;
+  const resolvedImage=ref=>{const url=new URL(ref,base);return `${url.origin}${url.pathname}`;};
+  const resolvedRoute=ref=>new URL(ref,base).pathname.replace(/\/index\.html$/,'').replace(/\/$/,'')||'/';
+  for(const match of html.matchAll(/<article class="editorial-panel[^"]*"[^>]*><a href="([^"]+)"><picture class="editorial-panel-image">[\s\S]*?<img src="([^"]+)"/g))coverCards.set(resolvedRoute(match[1]),resolvedImage(match[2]));
+  for(const match of html.matchAll(/<article class="archive-category-panel"><picture class="archive-category-panel-image">[\s\S]*?<img src="([^"]+)"[^>]*><\/picture><a href="([^"]+)"/g))coverCards.set(resolvedRoute(match[2]),resolvedImage(match[1]));
+  const coverClass=route.startsWith('/archives/category/')||route.startsWith('/projects/')?'page-hero-image':route.startsWith('/service/')?'programme-opening-image':route.startsWith('/archives/')?'story-image':'';
+  const detailImage=coverClass?html.match(new RegExp(`<picture class="${coverClass}">[\\s\\S]*?<img src="([^"]+)"`))?.[1]:null;
+  if(detailImage)coverDetails.set(route,resolvedImage(detailImage));
   if(!title)errors.push(`${route}: missing title`);if(!admin&&!redirect&&!description)errors.push(`${route}: missing description`);if(!robots)errors.push(`${route}: missing robots`);if(!redirect&&h1!==1)errors.push(`${route}: expected one H1, found ${h1}`);if(!admin&&!redirect&&!/<link rel="canonical"/.test(html))errors.push(`${route}: missing canonical`);if(!admin&&!redirect&&!/application\/ld\+json/.test(html))errors.push(`${route}: missing structured data`);
   if(admin&&!robots?.startsWith("noindex"))errors.push(`${route}: Admin route must be noindex`);if(mode==="production"&&!admin&&!redirect&&robots?.startsWith("noindex")&&route!=="/404"&&route!=="/404-file")errors.push(`${route}: production page is noindex`);if(mode!=="production"&&!robots?.startsWith("noindex"))errors.push(`${route}: development page must be noindex`);
   if(title&&!redirect&&route!=="/404-file"){if(titles.has(title))warnings.push(`${route}: title duplicates ${titles.get(title)}`);else titles.set(title,route);}
@@ -18,6 +26,15 @@ for(const file of htmlFiles){
   for(const image of html.matchAll(/<img\b[^>]*>/g)){if(!/\bwidth="\d+"/.test(image[0])||!/\bheight="\d+"/.test(image[0]))errors.push(`${route}: image lacks dimensions`);if(!/\balt="[^"]*"/.test(image[0]))errors.push(`${route}: image lacks alt`);}
   const map=/data-heritage-map/.test(html);if(map!==(route==="/"||route==="/heritage-map"))errors.push(`${route}: map loading scope changed`);
 }
+const matchingCovers={stories:0,projects:0,programmes:0,categories:0};
+for(const [route,cardImage] of coverCards){
+  if(!/^\/(?:projects|service|archives(?:\/category)?)\//.test(route))continue;
+  const detailImage=coverDetails.get(route);
+  if(!detailImage)errors.push(`${route}: card cover is missing from the detail page`);
+  else if(detailImage!==cardImage)errors.push(`${route}: card and detail cover images differ`);
+  else matchingCovers[route.startsWith('/projects/')?'projects':route.startsWith('/service/')?'programmes':route.startsWith('/archives/category/')?'categories':'stories']++;
+}
+if(mode!=='production')for(const [collection,count] of Object.entries(matchingCovers))if(!count)errors.push(`${collection}: no card and detail covers were checked`);
 if(mode==="production"&&files.includes(join(output,"admin","index.html"))){
   for(const [page,route,assets] of [["admin/index.html","/admin",["admin.css","admin.js"]],["admin/login/index.html","/admin/login",["styles.css","login.js"]]]){
     const html=await readFile(join(output,page),"utf8");
@@ -39,4 +56,4 @@ if(mode==="production"){
   for(const feature of ["api/revisions","api/media","api/orders","build.mjs","127.0.0.1"]){const server=await readFile(join(root,"studio","server.mjs"),"utf8");if(!server.includes(feature))errors.push(`Studio server missing ${feature}`);}
 }
 const stories=JSON.parse(await readFile(join(root,"content","data","stories.json"),"utf8"));const projects=JSON.parse(await readFile(join(root,"content","data","projects.json"),"utf8"));const categories=JSON.parse(await readFile(join(root,"content","data","archive-categories.json"),"utf8"));const collaborators=JSON.parse(await readFile(join(root,"content","data","collaborators.json"),"utf8"));if(stories.length<12)errors.push(`content: the 12 migrated stories were not preserved; found ${stories.length}`);if(projects.length<2)errors.push(`content: the two migrated projects were not preserved; found ${projects.length}`);if(!categories.length)errors.push("content: Archive Categories collection is empty");if(!collaborators.length)errors.push("content: Collaborators collection is empty");
-const report={mode,output,htmlFiles:htmlFiles.length,manifestRoutes:manifest.routes.length,indexableRoutes:manifest.routes.filter(r=>r.indexable).length,errors,warnings};console.log(JSON.stringify(report,null,2));if(errors.length)process.exitCode=1;
+const report={mode,output,htmlFiles:htmlFiles.length,manifestRoutes:manifest.routes.length,indexableRoutes:manifest.routes.filter(r=>r.indexable).length,matchingCovers,errors,warnings};console.log(JSON.stringify(report,null,2));if(errors.length)process.exitCode=1;

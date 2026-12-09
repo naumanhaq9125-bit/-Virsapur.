@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { isValidDateOnly, isValidDateTime, isValidPersonName } from '../src/input-validation.mjs';
-import { validateCollection } from '../src/cms/validation.mjs';
+import { validateCollection, validateForPublish } from '../src/cms/validation.mjs';
 
 const checks = [];
 const check = (name, run) => { run(); checks.push(name); };
@@ -34,6 +34,17 @@ check('official trip content blocks invalid state, date and reversed schedule', 
   assert.deepEqual(validateCollection('events', [{ ...base, registrationState: 'available-ish' }]).some(error => error.includes('invalid trip registration state')), true);
   assert.deepEqual(validateCollection('events', [{ ...base, end: '2026-11-24T10:00' }]).some(error => error.includes('trip end must be after trip start')), true);
   assert.deepEqual(validateCollection('events', [{ ...base, status: 'draft', start: '', end: '' }]), []);
+});
+
+check('basic editorial records can publish without manually filling SEO or optional body fields', () => {
+  const basic={id:'qa-editorial',title:'Living heritage',slug:'living-heritage',summary:'An introduction to living heritage.'};
+  assert.deepEqual(validateForPublish('programmes',basic),[]);
+  assert.deepEqual(validateForPublish('projects',basic),[]);
+  assert.deepEqual(validateForPublish('stories',{...basic,primaryCategoryId:'category-one',categoryIds:['category-one'],body:[]}),[]);
+  assert.deepEqual(validateForPublish('archiveCategories',{...basic,featuredImage:{src:'assets/example.webp',alt:'Heritage detail'}}),[]);
+  assert.match(validateForPublish('archiveCategories',basic).join(' '),/cover image/i);
+  assert.match(validateForPublish('stories',basic).join(' '),/category/i);
+  assert.match(validateForPublish('programmes',{...basic,featuredImage:{src:'assets/example.webp'}}).join(' '),/alt text/i);
 });
 
 console.log(JSON.stringify({ ok: true, checks: checks.length, passed: checks }, null, 2));

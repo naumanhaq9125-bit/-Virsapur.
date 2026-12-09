@@ -20,7 +20,7 @@ const live=working.map(row=>({...row,content_kind:'record',record_id:row.id}));
 const calls=[];
 const fakeFetch=async(address,options={})=>{
   const url=new URL(address),table=url.pathname.split('/').at(-1);calls.push({url,options});
-  if(options.method&&options.method!=='GET')return new Response(null,{status:204});
+  if(options.method&&options.method!=='GET')return table==='cms_records'&&options.headers?.Prefer?.includes('return=representation')?json(JSON.parse(options.body)):new Response(null,{status:204});
   let rows=table==='cms_records'?working:table==='cms_singletons'?[{key:'site',data:content.site},{key:'homepage',data:{}}]:table==='cms_live_snapshots'?(url.searchParams.get('content_kind')==='eq.singleton'?[{record_id:'site',data:content.site},{record_id:'homepage',data:{}}]:live):[];
   const collection=url.searchParams.get('collection');if(collection)rows=rows.filter(row=>row.collection===collection.slice(3));
   const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||200);
@@ -38,7 +38,12 @@ await test('save paginates existing records, writes only changed rows in bounded
   const writes=calls.filter(c=>c.options.method==='POST'&&c.url.pathname.endsWith('cms_records'));
   assert.equal(writes.length,7);assert.equal(writes.reduce((n,c)=>n+JSON.parse(c.options.body).length,0),606);
   assert(writes.every(c=>Buffer.byteLength(c.options.body)<=524288&&JSON.parse(c.options.body).length<=100));
+  assert(writes.every(c=>c.options.headers.Prefer.includes('return=representation')));
   await assert.rejects(()=>provider.save('heritagePlaces',content.heritagePlaces.slice(1),'actor'),/Archive records/);
+});
+await test('media save requires database confirmation',async()=>{
+  const noConfirmation=createSupabaseProvider({config:cmsConfig(env),fetch:async(address,options={})=>options.method==='POST'&&new URL(address).pathname.endsWith('/cms_records')?json([]):fakeFetch(address,options)});
+  await assert.rejects(()=>noConfirmation.save('media',[{id:'media-new',status:'draft',src:'assets/example.webp',alt:'Example'}],'actor'),/did not confirm/);
 });
 await test('transport and collection boundary',async()=>{
   const before=calls.length;await assert.rejects(()=>provider.request('/anything',{method:'POST',body:{body:'x'.repeat(1048576)}}),e=>e.status===413);assert.equal(calls.length,before);
