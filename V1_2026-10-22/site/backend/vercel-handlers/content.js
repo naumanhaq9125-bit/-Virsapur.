@@ -16,7 +16,18 @@ export default { async fetch(request) {
       const value=name==="heritagePlaces"&&Array.isArray(input)?deriveHeritageAssignments(input,hostedDistrictCollections).records:input;
       if (["site", "homepage", "navigation", "seo"].includes(name) && session.profile.role !== "owner") return json({ ok: false, error: "Only an owner can change global site, homepage, navigation, or SEO settings." }, 403);
       await provider.save(name, value, session.user.id);
-      return json({ ok: true, value, message: `${name} draft saved. Public content is unchanged until Publish completes.` });
+      let storedValue=value;
+      if (["projects", "archiveCategories"].includes(name)) {
+        const rows=await provider.request("/rest/v1/cms_records",{query:{select:"id,data",collection:`eq.${name}`,order:"id.asc",limit:"200"}});
+        if(!Array.isArray(rows)||rows.length!==value.length)throw new Error("The database did not confirm the saved collection. Reload Admin before publishing.");
+        const byId=new Map(rows.map(row=>[row.id,row.data]));
+        for(const submitted of value){
+          const stored=byId.get(submitted.id);
+          if(!stored||stored.featuredImage?.mediaId!==submitted.featuredImage?.mediaId||stored.featuredImage?.src!==submitted.featuredImage?.src)throw new Error(`The ${name} cover was not retained in the database. Retry Save before publishing.`);
+        }
+        storedValue=rows.map(row=>row.data);
+      }
+      return json({ ok: true, value:storedValue, message: `${name} draft saved. Public content is unchanged until Publish completes.` });
     }
     return json({ ok: false, error: "Method not allowed." }, 405);
   } catch (error) { return handleError(error); }

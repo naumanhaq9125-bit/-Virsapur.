@@ -45,6 +45,33 @@ await test('media save requires database confirmation',async()=>{
   const noConfirmation=createSupabaseProvider({config:cmsConfig(env),fetch:async(address,options={})=>options.method==='POST'&&new URL(address).pathname.endsWith('/cms_records')?json([]):fakeFetch(address,options)});
   await assert.rejects(()=>noConfirmation.save('media',[{id:'media-new',status:'draft',src:'assets/example.webp',alt:'Example'}],'actor'),/did not confirm/);
 });
+await test('uploaded cover links survive project and category database reloads',async()=>{
+  const rows=[];
+  const persistedFetch=async(address,options={})=>{
+    const url=new URL(address),table=url.pathname.split('/').at(-1);
+    if(options.method==='POST'&&table==='cms_records'){
+      const saved=JSON.parse(options.body);
+      for(const row of saved){const index=rows.findIndex(item=>item.collection===row.collection&&item.id===row.id);if(index<0)rows.push(row);else rows[index]=row;}
+      return json(saved);
+    }
+    if(options.method&&options.method!=='GET')return new Response(null,{status:204});
+    if(table==='cms_records'){
+      const collection=url.searchParams.get('collection')?.replace(/^eq\./,'');
+      return json(rows.filter(row=>!collection||row.collection===collection).slice(Number(url.searchParams.get('offset')||0),Number(url.searchParams.get('offset')||0)+Number(url.searchParams.get('limit')||200)));
+    }
+    return json([]);
+  };
+  const db=createSupabaseProvider({config:cmsConfig(env),fetch:persistedFetch});
+  const media={id:'media-cover-qa',status:'draft',src:'https://mock.supabase.co/storage/v1/object/public/virsapur-public/derived/media-cover-qa-1280.webp',alt:'Heritage building',credit:'Virsapur',license:'Virsapur photograph',sourceUrl:'https://mock.supabase.co/storage/v1/object/authenticated/virsapur-private/original/media-cover-qa.webp',productionCleared:true};
+  const cover={...media,mediaId:media.id};
+  await db.save('media',[media],'actor');
+  await db.save('projects',[{id:'project-cover-qa',status:'draft',title:'Heritage project',slug:'heritage-project',summary:'A project.',featuredImage:cover}],'actor');
+  await db.save('archiveCategories',[{id:'category-cover-qa',status:'draft',title:'Architecture',slug:'architecture',summary:'A category.',featuredImage:cover}],'actor');
+  const reloaded=await db.loadAll();
+  assert.equal(reloaded.projects[0].featuredImage.mediaId,media.id);
+  assert.equal(reloaded.archiveCategories[0].featuredImage.src,media.src);
+  assert.equal(reloaded.media[0].id,media.id);
+});
 await test('transport and collection boundary',async()=>{
   const before=calls.length;await assert.rejects(()=>provider.request('/anything',{method:'POST',body:{body:'x'.repeat(1048576)}}),e=>e.status===413);assert.equal(calls.length,before);
   await assert.rejects(()=>provider.save('custom_tour_quote_requests',[],'actor'),e=>e.status===422);
