@@ -45,7 +45,7 @@ await test('media save requires database confirmation',async()=>{
   const noConfirmation=createSupabaseProvider({config:cmsConfig(env),fetch:async(address,options={})=>options.method==='POST'&&new URL(address).pathname.endsWith('/cms_records')?json([]):fakeFetch(address,options)});
   await assert.rejects(()=>noConfirmation.save('media',[{id:'media-new',status:'draft',src:'assets/example.webp',alt:'Example'}],'actor'),/did not confirm/);
 });
-await test('uploaded cover links survive project and category database reloads',async()=>{
+await test('uploaded cover and logo links survive database reloads',async()=>{
   const rows=[];
   const persistedFetch=async(address,options={})=>{
     const url=new URL(address),table=url.pathname.split('/').at(-1);
@@ -67,9 +67,12 @@ await test('uploaded cover links survive project and category database reloads',
   await db.save('media',[media],'actor');
   await db.save('projects',[{id:'project-cover-qa',status:'draft',title:'Heritage project',slug:'heritage-project',summary:'A project.',featuredImage:cover}],'actor');
   await db.save('archiveCategories',[{id:'category-cover-qa',status:'draft',title:'Architecture',slug:'architecture',summary:'A category.',featuredImage:cover}],'actor');
+  await db.save('collaborators',[{id:'collaborator-logo-qa',status:'draft',name:'Heritage partner',logo:media.src,logoMediaId:media.id}],'actor');
   const reloaded=await db.loadAll();
   assert.equal(reloaded.projects[0].featuredImage.mediaId,media.id);
   assert.equal(reloaded.archiveCategories[0].featuredImage.src,media.src);
+  assert.equal(reloaded.collaborators[0].logoMediaId,media.id);
+  assert.equal(reloaded.collaborators[0].logo,media.src);
   assert.equal(reloaded.media[0].id,media.id);
 });
 await test('transport and collection boundary',async()=>{
