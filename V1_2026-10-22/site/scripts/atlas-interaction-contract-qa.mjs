@@ -1,5 +1,5 @@
 // Unit-test the actual renderer's reduced-motion branches without changing browser preferences.
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const renderer=await readFile(root+'components/heritage-map.js','utf8');
@@ -17,6 +17,7 @@ for(const reduced of [true,false]){
  runDrawer(drawer,{dataset:{mapVariant:'full'},classList:{toggle(){}}},{setAttribute(){}},{},{children:[1]},()=>{},{matches:reduced},()=>{},()=>{});
  checks.push({name:'Inventory reduced-motion='+reduced,passed:drawer.hidden===false&&animations===(reduced?0:1)});
 }
+await mkdir(root+'qa-artifacts/atlas-signature-completion',{recursive:true});
 await writeFile(root+'qa-artifacts/atlas-signature-completion/motion-checks.json',JSON.stringify({method:'Unit execution of actual renderer functions with a simulated media-query result; not browser preference emulation.',checks},null,2));
 console.log(checks);
 if(checks.some(c=>!c.passed))process.exitCode=1;
