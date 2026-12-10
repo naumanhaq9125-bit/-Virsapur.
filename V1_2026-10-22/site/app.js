@@ -1,4 +1,18 @@
 (() => {
+  document.addEventListener("error", event => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement)) return;
+    const frame = image.closest(".editorial-panel-image");
+    if (!frame || frame.dataset.imageFallback === "true") return;
+    frame.dataset.imageFallback = "true";
+    const placeholder = document.createElement("div");
+    placeholder.className = "editorial-panel-image archive-discovery-placeholder";
+    placeholder.setAttribute("aria-label", "Image unavailable");
+    const label = document.createElement("span");
+    label.textContent = "Virsapur Archive";
+    placeholder.append(label);
+    frame.replaceWith(placeholder);
+  }, true);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const siteHeader = document.querySelector(".site-header");
   const menuButton = document.querySelector(".menu-toggle");
