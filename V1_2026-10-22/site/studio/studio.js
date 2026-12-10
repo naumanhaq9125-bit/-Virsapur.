@@ -47,7 +47,7 @@
   };
   async function load(){
     if(!window.VirsapurMediaEditor)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=assetPath('media-editor.js');script.onload=resolve;script.onerror=reject;document.head.append(script);});
-    if(!window.VirsapurLocalEditor)for(const file of ["local-tools.js","local-editor.js"])await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=assetPath(file)+(file==="local-editor.js"?"?v=cover-save-v8":"");script.onload=resolve;script.onerror=()=>reject(new Error("Local editor module could not load."));document.head.append(script);});
+    if(!window.VirsapurLocalEditor)for(const file of ["local-tools.js","local-editor.js"])await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=assetPath(file)+(file==="local-editor.js"?"?v=editorial-review-v11":"");script.onload=resolve;script.onerror=()=>reject(new Error("Local editor module could not load."));document.head.append(script);});
     if(!window.VirsapurRelationshipEditor)await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=assetPath("relationship-editor.js");script.onload=resolve;script.onerror=()=>reject(new Error("Relationship editor could not load."));document.head.append(script);});
     if(isProduction){
       const sessionResult=await request("/api/auth-session");session=sessionResult;
