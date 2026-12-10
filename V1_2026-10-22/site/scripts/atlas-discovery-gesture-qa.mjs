@@ -1,4 +1,4 @@
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -97,5 +97,6 @@ for(let d=195;d>=60;d-=5)h.fire('touchmove',{touches:[touch(outAt[0]-d/2,outAt[1
 await settle();
 check('New contracting pinch beyond minimum returns to parent',()=>assert.equal(h.getState().level,'country'));
 const result={method:'Node unit execution of actual renderer gesture functions using authoritative ADM1/ADM2 data and simulated event delivery. This does not substitute for physical trackpad/touchscreen QA.',checks};
+await mkdir(root+'qa-artifacts/atlas-v1-discovery-finishing',{recursive:true});
 await writeFile(root+'qa-artifacts/atlas-v1-discovery-finishing/gesture-checks.json',JSON.stringify(result,null,2));
 console.log(result);if(checks.some(c=>!c.passed))process.exitCode=1;
