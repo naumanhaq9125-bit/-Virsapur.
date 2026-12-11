@@ -53,8 +53,10 @@ assert.equal(rankRelatedStories(related[0],related)[1].id,'story-14','shared her
 assert(!rankRelatedStories(related[0],[...related,related[0],related[14]]).some(s=>s.id===related[0].id));
 assert.equal(new Set(rankRelatedStories(related[0],[...related,...related]).map(s=>s.id)).size,4,'dedup and cap');
 related[8].status='draft';assert(!rankRelatedStories(related[0],related).some(s=>s.id==='story-8'));
-const image=sanitizeArchiveImage({allowed:true,src:'../assets/test.webp',width:800,height:1000});
+const image=sanitizeArchiveImage({allowed:true,src:'../assets/test.webp',fallbacks:['../assets/test-640.webp','javascript:alert(1)','../assets/test-640.webp'],width:800,height:1000});
 assert.equal(image.focalX,50);assert.equal(image.focalY,50);
+assert.deepEqual(image.fallbacks,['../assets/test-640.webp']);
+assert.match(renderArchiveCard({id:'story-photo',title:'Story photo',url:'/archives/story-photo',image}),/data-image-fallbacks="\[&quot;\.\.\/assets\/test-640\.webp&quot;\]"/);
 assert.equal(sanitizeArchiveImage({src:'../assets/no-rights.webp'}),null);
 assert.equal(sanitizeArchiveImage({allowed:true,src:'javascript:alert(1)'}),null);
 for(const url of ['javascript:alert(1)','data:text/html,x','//evil.example/x','\\evil.example','https://ok.example/"x'])assert.equal(safeArchiveUrl(url),'');

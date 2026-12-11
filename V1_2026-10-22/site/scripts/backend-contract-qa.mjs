@@ -67,10 +67,12 @@ await test('uploaded cover and logo links survive database reloads',async()=>{
   await db.save('media',[media],'actor');
   await db.save('projects',[{id:'project-cover-qa',status:'draft',title:'Heritage project',slug:'heritage-project',summary:'A project.',featuredImage:cover}],'actor');
   await db.save('archiveCategories',[{id:'category-cover-qa',status:'draft',title:'Architecture',slug:'architecture',summary:'A category.',featuredImage:cover}],'actor');
+  await db.save('stories',[{id:'story-cover-qa',status:'draft',title:'Heritage story',slug:'heritage-story',summary:'A story.',featuredImage:cover}],'actor');
   await db.save('collaborators',[{id:'collaborator-logo-qa',status:'draft',name:'Heritage partner',logo:media.src,logoMediaId:media.id}],'actor');
   const reloaded=await db.loadAll();
   assert.equal(reloaded.projects[0].featuredImage.mediaId,media.id);
   assert.equal(reloaded.archiveCategories[0].featuredImage.src,media.src);
+  assert.equal(reloaded.stories[0].featuredImage.mediaId,media.id);
   assert.equal(reloaded.collaborators[0].logoMediaId,media.id);
   assert.equal(reloaded.collaborators[0].logo,media.src);
   assert.equal(reloaded.media[0].id,media.id);

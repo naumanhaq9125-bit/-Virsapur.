@@ -17,7 +17,7 @@ export default { async fetch(request) {
       if (["site", "homepage", "navigation", "seo"].includes(name) && session.profile.role !== "owner") return json({ ok: false, error: "Only an owner can change global site, homepage, navigation, or SEO settings." }, 403);
       await provider.save(name, value, session.user.id);
       let storedValue=value;
-      if (["projects", "archiveCategories", "collaborators"].includes(name)) {
+      if (["projects", "archiveCategories", "collaborators", "stories"].includes(name)) {
         const rows=await provider.request("/rest/v1/cms_records",{query:{select:"id,data",collection:`eq.${name}`,order:"id.asc",limit:"200"}});
         if(!Array.isArray(rows)||rows.length!==value.length)throw new Error("The database did not confirm the saved collection. Reload Admin before publishing.");
         const byId=new Map(rows.map(row=>[row.id,row.data]));

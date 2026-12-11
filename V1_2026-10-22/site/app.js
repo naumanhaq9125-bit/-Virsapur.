@@ -4,6 +4,16 @@
     if (!(image instanceof HTMLImageElement)) return;
     const frame = image.closest(".editorial-panel-image");
     if (!frame || frame.dataset.imageFallback === "true") return;
+    let fallbacks = [];
+    try { fallbacks = JSON.parse(image.dataset.imageFallbacks || "[]"); } catch { /* Ignore invalid fallback metadata. */ }
+    const next = Array.isArray(fallbacks) ? fallbacks.shift() : null;
+    if (next) {
+      image.dataset.imageFallbacks = JSON.stringify(fallbacks);
+      image.removeAttribute("srcset");
+      image.removeAttribute("sizes");
+      image.src = next;
+      return;
+    }
     frame.dataset.imageFallback = "true";
     const placeholder = document.createElement("div");
     placeholder.className = "editorial-panel-image archive-discovery-placeholder";
