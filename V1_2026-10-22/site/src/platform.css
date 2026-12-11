@@ -209,7 +209,7 @@
 .filters button { min-height: 46px; padding: 0 18px; }
 .filters--archive,
 .filters--whats-on { grid-template-columns: minmax(200px, 1.6fr) repeat(3, minmax(130px, 1fr)) minmax(110px, .7fr) auto; }
-.filters--whats-on { grid-template-columns: minmax(220px, 1.7fr) repeat(3, minmax(150px, 1fr)); }
+.filters--whats-on { grid-template-columns: minmax(190px, 1.7fr) repeat(3, minmax(125px, 1fr)) auto; }
 .filters--archive label,
 .filters--whats-on label { color: var(--stone); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
 .filters .filter-reset { min-height: 46px; border: 0; background: transparent; color: var(--stone); padding-inline: 8px; font: 600 10px/1 var(--sans); text-decoration: underline; text-underline-offset: 4px; }
