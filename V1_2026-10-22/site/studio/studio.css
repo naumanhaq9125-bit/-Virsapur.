@@ -177,3 +177,8 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .editor-form .direct-image-upload > button { justify-self: start; }
 .editor-form .direct-image-upload [data-direct-image-status]:empty { display: none; }
 @media (max-width: 760px) { .editor-form .specific-fields { padding: 14px; } .editor-form .direct-image-upload { padding: 15px; } .editor-form .direct-image-upload > button { width: 100%; } }
+
+/* Give record creation controls room before the editor lists on every Admin page. */
+.workspace>section>.toolbar{margin-bottom:20px;column-gap:16px;row-gap:12px}
+.workspace>section>.toolbar>.primary{margin-right:4px}
+.quick-actions{column-gap:14px;row-gap:12px}
