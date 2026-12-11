@@ -4,6 +4,18 @@ import {hostedQuotesEnabled} from "../custom-tour-quotes.mjs";
 import { createSupabaseProvider } from "../../src/cms/providers/supabase.mjs";
 import { hydratePrivateMediaPreviews } from "../../src/cms/private-media.mjs";
 import { handleError, json, productionCmsUnavailable, requireAdmin, requireMutationProtection } from "../../api/_lib/http.js";
+import { isDeepStrictEqual } from "node:util";
+
+export async function readSavedCollection(provider,name) {
+  const rows=[];
+  for(let offset=0;offset<=10000;offset+=200){
+    const page=await provider.request("/rest/v1/cms_records",{query:{select:"id,data",collection:`eq.${name}`,order:"id.asc",limit:"200",offset:String(offset)}});
+    if(!Array.isArray(page)||page.length>200)throw new Error("The database did not confirm the saved collection. Reload Admin before publishing.");
+    rows.push(...page);
+    if(page.length<200)return rows;
+  }
+  throw new Error("The saved collection is too large to verify. Reload Admin before publishing.");
+}
 export default { async fetch(request) {
   const unavailable = productionCmsUnavailable(); if (unavailable) return unavailable;
   try {
@@ -18,13 +30,13 @@ export default { async fetch(request) {
       await provider.save(name, value, session.user.id);
       let storedValue=value;
       if (["projects", "archiveCategories", "collaborators", "stories"].includes(name)) {
-        const rows=await provider.request("/rest/v1/cms_records",{query:{select:"id,data",collection:`eq.${name}`,order:"id.asc",limit:"200"}});
+        const rows=await readSavedCollection(provider,name);
         if(!Array.isArray(rows)||rows.length!==value.length)throw new Error("The database did not confirm the saved collection. Reload Admin before publishing.");
         const byId=new Map(rows.map(row=>[row.id,row.data]));
         for(const submitted of value){
           const stored=byId.get(submitted.id);
           const coverMatches=name==="collaborators"?stored?.logo===submitted.logo&&stored?.logoMediaId===submitted.logoMediaId:stored?.featuredImage?.mediaId===submitted.featuredImage?.mediaId&&stored?.featuredImage?.src===submitted.featuredImage?.src;
-          if(!stored||!coverMatches)throw new Error(`The ${name} image was not retained in the database. Retry Save before publishing.`);
+          if(!stored||!coverMatches||!isDeepStrictEqual(stored,submitted))throw new Error(`The ${name} record was not retained in the database. Retry Save before publishing.`);
         }
         storedValue=rows.map(row=>row.data);
       }

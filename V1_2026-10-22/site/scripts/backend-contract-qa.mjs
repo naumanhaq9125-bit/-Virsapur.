@@ -5,12 +5,19 @@ import {createSupabaseProvider} from '../src/cms/providers/supabase.mjs';
 import {cmsConfig} from '../src/cms/config.mjs';
 import {CONTENT_COLLECTIONS,createContentExport,createWorkingSeedSql} from '../backend/content-contract.mjs';
 import {createHostedQuoteHandlers,readQuoteJson} from '../backend/custom-tour-quotes.mjs';
+import {readSavedCollection} from '../backend/vercel-handlers/content.js';
 
 const tests=[];
 async function test(name,fn){await fn();tests.push(name);}
 const env={PRODUCTION_CMS_ENABLED:'true',CUSTOM_TOUR_QUOTES_ENABLED:'true',SUPABASE_URL:'https://mock.invalid',SUPABASE_SECRET_KEY:'offline-only'};
 const json=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json',...headers}});
 const content={site:{navigation:[{id:'home',route:'/'}]},homepage:{},...Object.fromEntries(CONTENT_COLLECTIONS.map(name=>[name,[]]))};
+await test('Admin readback verifies collections beyond the first 200 records',async()=>{
+  const rows=Array.from({length:420},(_,index)=>({id:`story-${String(index).padStart(3,'0')}`,data:{id:`story-${index}`,featuredImage:{mediaId:`photo-${index}`}}}));
+  const offsets=[];
+  const stored=await readSavedCollection({request:async(_path,{query})=>{offsets.push(Number(query.offset));return rows.slice(Number(query.offset),Number(query.offset)+Number(query.limit));}},'stories');
+  assert.equal(stored.length,420);assert.deepEqual(offsets,[0,200,400]);
+});
 content.heritagePlaces=Array.from({length:606},(_,i)=>({id:`place-${i}`,title:`Place ${i}`,slug:`place-${i}`,status:'draft',recordType:'place',heritageDomain:'cultural-tangible'}));
 content.stories=Array.from({length:420},(_,i)=>({id:`story-${i}`,title:`Story ${i}`,slug:`story-${i}`,status:'draft'}));
 content.archiveCategories=[{id:'category-one',title:'Architecture',status:'draft'}];
