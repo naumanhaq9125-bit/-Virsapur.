@@ -190,3 +190,7 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .workspace label.local-record-checkbox:has(>input[type="checkbox"]){display:grid!important;place-items:center;align-self:stretch;min-height:56px;margin:0;padding:0 12px}
 .workspace .local-record-checkbox input[type="checkbox"]{margin:0}
 .workspace .local-check{align-items:center}
+
+/* Navigation uses two direct form actions; Site Settings and SEO use .form-actions. */
+.editor-form:has(.module-row[data-nav])>button.primary{margin-right:12px}
+.module-row[data-nav]>span{display:flex;gap:8px}
