@@ -158,3 +158,22 @@
 }
 .contact-enquiry-card{display:grid;gap:14px}.contact-enquiry-card header{display:flex;align-items:start;justify-content:space-between;gap:18px}.contact-enquiry-card header small{display:block;margin-top:5px;color:#6b696d}.contact-enquiry-card>p{white-space:pre-wrap;overflow-wrap:anywhere}.contact-enquiry-card label{display:grid;gap:7px;font-weight:600}.contact-enquiry-card textarea{width:100%;min-height:80px;resize:vertical;font:inherit;font-weight:400;padding:10px}.contact-enquiry-card [data-contact-save]{justify-self:start}.contact-enquiry-card [role=status]{margin:0;color:#4f6b57}.contact-enquiry-card select{min-width:135px}@media(max-width:760px){.contact-enquiry-card header{display:grid}}
 .cover-image-editor{display:grid;gap:12px;border:1px solid var(--line);border-radius:8px;padding:18px}.cover-image-editor legend{font-weight:700}.cover-image-editor p{margin:0;color:#6b696d}.cover-image-editor>label{display:grid;gap:6px}.cover-image-preview{display:flex;align-items:center;gap:12px;color:#6b696d}.cover-image-preview img{width:112px;height:80px;object-fit:cover;border-radius:4px}.cover-image-editor details,.local-metadata details{padding:8px 0}.cover-image-editor details .field-grid,.local-metadata details .field-grid{margin-top:12px}.contact-inbox-summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}.contact-inbox-summary span{padding:8px 12px;background:var(--paper);border:1px solid var(--line);border-radius:6px}.contact-inbox-filter{display:grid;gap:6px;max-width:240px}.contact-enquiry-card h3{font:600 1.4rem Georgia,serif;margin:3px 0}.contact-enquiry-card .overline{font-size:.7rem;color:var(--red);text-transform:uppercase;letter-spacing:.08em;margin:0}.contact-enquiry-status{padding:7px 10px;border-radius:20px;background:var(--paper);font-size:.8rem;font-weight:700}.contact-enquiry-timeline{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.8rem;color:#6b696d}.contact-enquiry-message{padding:14px;background:var(--paper);border-left:3px solid var(--gold)}.contact-enquiry-message p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.contact-enquiry-reply{padding:16px;border:1px solid var(--line);border-radius:6px;background:#fbf8f2}.contact-enquiry-reply .form-note{margin:8px 0 0;font-size:.8rem}.contact-enquiry-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+/* Shared Admin form rhythm for editorial records and upload controls. */
+.editor-form[data-record-form] > .field-grid,
+.editor-form[data-category-form] > .field-grid { gap: 20px 22px; }
+.editor-form .specific-fields { min-width: 0; padding: 18px; border: 1px solid #e2d8cb; border-radius: 8px; background: #fbf8f2; }
+.editor-form .specific-fields > .field-grid { gap: 16px 20px; }
+.editor-form .specific-fields .field-help { margin: 0; line-height: 1.55; }
+label:has(> input[type="checkbox"]) { display: flex !important; align-items: flex-start; gap: 10px !important; min-width: 0; line-height: 1.5; font-weight: 500; }
+label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height: 18px; min-width: 18px; margin: 2px 0 0; padding: 0; accent-color: var(--red); }
+.editor-form .direct-image-upload { display: grid; gap: 15px; min-width: 0; margin: 22px 0 0; padding: 20px; border: 1px solid #d8cfc2; border-radius: 9px; background: #fbf8f2; }
+.editor-form .direct-image-upload legend { padding: 0 8px; font-size: .94rem; font-weight: 700; }
+.editor-form .direct-image-upload > p { margin: 0; line-height: 1.5; color: #615e61; }
+.editor-form .direct-image-upload > label:not(:has(> input[type="checkbox"])) { display: grid; gap: 8px; min-width: 0; }
+.editor-form .direct-image-upload .cover-image-preview { min-height: 88px; padding: 10px 12px; border: 1px dashed #c9bdad; border-radius: 6px; background: #fff; }
+.editor-form .direct-image-upload input[type="file"] { width: 100%; max-width: 100%; padding: 9px; background: #fff; }
+.editor-form .direct-image-upload input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 12px; border: 1px solid #a79b8e; border-radius: 4px; background: #f6f0e6; color: var(--ink); font: 600 .8rem Inter,Segoe UI,sans-serif; cursor: pointer; }
+.editor-form .direct-image-upload > button { justify-self: start; }
+.editor-form .direct-image-upload [data-direct-image-status]:empty { display: none; }
+@media (max-width: 760px) { .editor-form .specific-fields { padding: 14px; } .editor-form .direct-image-upload { padding: 15px; } .editor-form .direct-image-upload > button { width: 100%; } }
