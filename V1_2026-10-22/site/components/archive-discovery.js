@@ -2,7 +2,7 @@
 export const ARCHIVE_PAGE_SIZE = 12;
 const fields = ['q', 'category', 'province', 'district', 'tag', 'type'];
 const list = value => [...new Set((Array.isArray(value) ? value : value ? [value] : []).map(String).filter(Boolean))];
-const text = value => String(value || '').normalize('NFKC').toLocaleLowerCase('en').replace(/\s+/g, ' ').trim();
+const text = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('en').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export const escapeArchiveHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function archiveState(input = {}, {lockedCategory = ''} = {}) {
   const get = key => input instanceof URLSearchParams ? input.get(key) : input[key];

@@ -184,12 +184,15 @@
     });
   }
 
+  const searchWords = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+  const searchTermsMatch = (text, query) => { const haystack = searchWords(text).join(" "); return searchWords(query).every(word => haystack.includes(word)); };
   const collection = document.querySelector("[data-collection]");
   if (collection) {
     const records = [...collection.children].filter(child => child.hasAttribute("data-record"));
     const search = document.querySelector("[data-collection-search]");
     const filters = [...document.querySelectorAll("[data-filter]")];
     const count = document.querySelector("[data-collection-count]");
+    const empty = document.querySelector("[data-collection-empty]");
     const pagination = document.querySelector("[data-pagination]");
     const pageSize = 9;
     let page = 1;
@@ -208,15 +211,16 @@
     if (search) search.value = params.get("q") || "";
     filters.forEach(input => { if (params.has(input.name || input.dataset.filter)) input.value = params.get(input.name || input.dataset.filter); });
     const update = () => {
-      const query = search?.value.trim().toLowerCase() || "";
+      const query = search?.value.trim() || "";
       const matches = records.filter(card => {
-        const text = `${card.dataset.title || ""} ${card.textContent}`.toLowerCase();
-        return (!query || text.includes(query)) && filters.every(input => !input.value || (card.dataset[input.dataset.filter] || "").toLowerCase().includes(input.value.toLowerCase()));
+        const text = `${card.dataset.title || ""} ${card.textContent}`;
+        return searchTermsMatch(text,query) && filters.every(input => !input.value || searchTermsMatch(card.dataset[input.dataset.filter] || "",input.value));
       });
       const pages = Math.max(1, Math.ceil(matches.length / pageSize)); page = Math.min(page, pages);
       records.forEach(card => card.hidden = true);
       matches.slice((page - 1) * pageSize, page * pageSize).forEach(card => card.hidden = false);
       if (count) count.textContent = `${matches.length} ${matches.length === 1 ? "result" : "results"}`;
+      if (empty) empty.hidden = matches.length > 0 || records.length === 0;
       if (pagination) {
         pagination.replaceChildren(...Array.from({ length: pages }, (_, index) => {
           const button = document.createElement("button"); button.type = "button"; button.textContent = String(index + 1);
@@ -250,11 +254,11 @@
     let page=1;const pageSize=20;const pages=document.createElement('nav');pages.className='pagination';pages.setAttribute('aria-label','Search result pages');results.after(pages);
     siteSearch.value = new URLSearchParams(location.search).get("q") || "";
     const update = () => {
-      const query = siteSearch.value.trim().toLowerCase();
-      const matches = query ? records.filter(item => `${item.title} ${item.summary} ${item.typeLabel||item.type} ${item.searchText||""}`.toLowerCase().includes(query)) : [];
+      const query = siteSearch.value.trim();
+      const matches = query ? records.filter(item => searchTermsMatch(`${item.title} ${item.summary} ${item.typeLabel||item.type} ${item.searchText||""}`,query)) : [];
       const pageCount=Math.max(1,Math.ceil(matches.length/pageSize));page=Math.min(page,pageCount);
       if(count)count.textContent=query?`${matches.length} results${matches.length?` · Page ${page} of ${pageCount}`:''}`:'Enter a word or phrase.';
-      if (results) results.innerHTML = matches.slice((page-1)*pageSize,page*pageSize).map(item => `<a class="search-result" href="${escapeResult(item.url)}"><small>${escapeResult(item.typeLabel||item.type)}</small><strong>${escapeResult(item.title)}</strong><span>${escapeResult(item.summary || "")}</span></a>`).join("");
+      if (results) results.innerHTML = matches.length ? matches.slice((page-1)*pageSize,page*pageSize).map(item => `<a class="search-result" href="${escapeResult(item.url)}"><small>${escapeResult(item.typeLabel||item.type)}</small><strong>${escapeResult(item.title)}</strong><span>${escapeResult(item.summary || "")}</span></a>`).join("") : query ? '<p class="profile-empty">No results found. Try a different word or phrase.</p>' : '';
       pages.replaceChildren();if(pageCount>1)for(const [label,delta]of [['Previous',-1],['Next',1]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=page+delta<1||page+delta>pageCount;button.addEventListener('click',()=>{page+=delta;update();results.querySelector('a')?.focus();});pages.append(button);}
       history.replaceState(null, "", `${location.pathname}${query ? `?q=${encodeURIComponent(siteSearch.value.trim())}` : ""}`);
     };

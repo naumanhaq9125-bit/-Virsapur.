@@ -43,6 +43,7 @@ const mapped=createArchiveDiscovery({stories:fixture(2),categories,regions:{punj
 assert.deepEqual(mapped.facets.provinces.map(p=>p.id),['punjab','sindh'],'actual loadHeritageContext string-value map supported');
 const town=fixture(1)[0];town.district='A town, not a district';assert.equal(createArchiveDiscovery({stories:[town],districts}).index('/archives/all').records[0].districtIds.length,0,'free-text locality is not invented as a district');
 assert.deepEqual(archiveState(new URLSearchParams(archiveQuery(state))),state,'query/page round-trip');
+assert.equal(filterArchive([{searchText:'Mohenjo-Daro court spaces'}],{q:'mohenjo daro'}).length,1,'Archive search matches words across punctuation');
 assert(!archiveQuery(state,{lockedCategory:'cat-1'}).includes('category='));
 const history=[state,{...state,page:4},{...state,q:'new query',page:1}].map(archiveQuery);
 assert.deepEqual(archiveState(new URLSearchParams(history[1])),{...state,page:4},'Back/forward restores URL model');
