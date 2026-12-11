@@ -182,3 +182,11 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .workspace>section>.toolbar{margin-bottom:20px;column-gap:16px;row-gap:12px}
 .workspace>section>.toolbar>.primary{margin-right:4px}
 .quick-actions{column-gap:14px;row-gap:12px}
+
+/* Keep every checkbox beside its label and centre bulk selectors in their rows. */
+.workspace input[type="checkbox"]{width:18px;height:18px;min-width:18px;max-width:18px;margin:0;padding:0;flex:0 0 18px;accent-color:var(--red)}
+.workspace label:has(>input[type="checkbox"]){align-items:center;gap:10px!important;min-height:28px;line-height:1.4}
+.workspace .local-record-row{grid-template-columns:48px minmax(0,1fr);align-items:stretch}
+.workspace label.local-record-checkbox:has(>input[type="checkbox"]){display:grid!important;place-items:center;align-self:stretch;min-height:56px;margin:0;padding:0 12px}
+.workspace .local-record-checkbox input[type="checkbox"]{margin:0}
+.workspace .local-check{align-items:center}
