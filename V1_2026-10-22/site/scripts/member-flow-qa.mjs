@@ -80,6 +80,11 @@ try{
   assert.equal(profile.response.status,200);assert.equal(profile.data.user.fullName,'Virsapur QA Member');pass();
   const badProfile=await call('/api/auth/profile',{method:'PATCH',body:{fullName:'Bad',email:'qa@example.invalid'},cookie});
   assert.equal(badProfile.response.status,422);pass();
+  const changedEmail=await call('/api/auth/profile',{method:'PATCH',body:{email:'new-qa@example.invalid'},cookie});
+  assert.equal(changedEmail.response.status,200);assert.equal(changedEmail.data.user.email,'new-qa@example.invalid');pass();
+  signupInput.email=changedEmail.data.user.email;
+  const invalidEmail=await call('/api/auth/profile',{method:'PATCH',body:{email:'invalid'},cookie});
+  assert.equal(invalidEmail.response.status,422);pass();
 
   for(const listType of ['wishlist','visited']){
     const added=await call('/api/member/places',{method:'POST',body:{placeId:place.id,listType},cookie});

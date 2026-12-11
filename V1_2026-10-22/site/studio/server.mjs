@@ -243,8 +243,9 @@ const server=createServer(async(req,res)=>{
       const account=authenticatedUser(req);
       if(!account)return json(res,401,{ok:false,error:'Sign in to update your profile.'});
       const input=await body(req,2048);
-      if(!input||Object.keys(input).some(key=>key!=='fullName'))return json(res,422,{ok:false,error:'Only the full name can be updated here.'});
-      try{return json(res,200,{ok:true,user:memberAuthStore.updateProfile(account.id,input.fullName)});}catch(error){if(error.code==='INVALID_INPUT')return json(res,422,{ok:false,error:error.message});throw error;}
+      const keys=input&&typeof input==='object'&&!Array.isArray(input)?Object.keys(input):[];
+      if(keys.length!==1||!['fullName','email'].includes(keys[0]))return json(res,422,{ok:false,error:'Update your name and email separately.'});
+      try{if(keys[0]==='email')return json(res,200,{ok:true,emailChanged:true,pendingEmail:null,user:memberAuthStore.changeEmail(account.id,input.email)});return json(res,200,{ok:true,user:memberAuthStore.updateProfile(account.id,input.fullName)});}catch(error){if(['INVALID_INPUT','EMAIL_EXISTS'].includes(error.code))return json(res,422,{ok:false,error:error.message});throw error;}
     }
     if(path==='/api/member/places'&&['GET','POST','DELETE'].includes(req.method)){
       const account=authenticatedUser(req);

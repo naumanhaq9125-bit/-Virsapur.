@@ -46,6 +46,7 @@ export const login = (email, password) => supabaseAuth("/auth/v1/token?grant_typ
 export const signUp = (email, password, fullName) => supabaseAuth("/auth/v1/signup", { method: "POST", body: { email, password, data: { full_name: fullName } } });
 export const refresh = refreshToken => supabaseAuth("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: refreshToken } });
 export const updateMemberAuth = (token, fullName) => supabaseAuth("/auth/v1/user", { method: "PUT", token, body: { data: { full_name: fullName } } });
+export const requestMemberEmailChange = (token, email) => supabaseAuth("/auth/v1/user", { method: "PUT", token, body: { email } });
 export async function requireMember(request) {
   const token = cookies(request)[memberCookieNames.access];
   if (!token) throw Object.assign(new Error("Sign in is required."), { status: 401 });

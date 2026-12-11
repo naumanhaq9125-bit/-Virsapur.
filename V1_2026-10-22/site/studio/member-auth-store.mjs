@@ -53,6 +53,7 @@ export function createMemberAuthStore(file){
   const byId=database.prepare('SELECT user_id AS userId,full_name AS fullName,email,avatar,created_at AS createdAt FROM member_accounts WHERE user_id=?');
   const insertSession=database.prepare('INSERT INTO member_sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)');
   const updateName=database.prepare('UPDATE member_accounts SET full_name=?,avatar=? WHERE user_id=?');
+  const updateEmail=database.prepare('UPDATE member_accounts SET email=? WHERE user_id=?');
   const sessionUser=database.prepare('SELECT a.user_id AS userId,a.full_name AS fullName,a.email,a.avatar,a.created_at AS createdAt,s.expires_at AS expiresAt FROM member_sessions s JOIN member_accounts a ON a.user_id=s.user_id WHERE s.token_hash=?');
   const removeSession=database.prepare('DELETE FROM member_sessions WHERE token_hash=?');
   const removeExpired=database.prepare('DELETE FROM member_sessions WHERE expires_at<=?');
@@ -145,5 +146,6 @@ export function createMemberAuthStore(file){
 
   function deleteSession(token){if(typeof token==='string'&&token.length>=32&&token.length<=128)removeSession.run(hashToken(token));}
   function updateProfile(userId,fullName){const normalizedName=String(fullName||'').trim();if(normalizedName.length<2||normalizedName.length>80||!isValidPersonName(normalizedName))throw Object.assign(Error('Enter a valid name using letters, spaces, apostrophes, periods or hyphens (2–80 characters).'),{code:'INVALID_INPUT'});const avatar=normalizedName.split(/\s+/).map(word=>word[0]).join('').toUpperCase().slice(0,2);updateName.run(normalizedName,avatar,userId);return publicUser(byId.get(userId));}
-  return {register,authenticate,createSession,getSession,deleteSession,updateProfile,getMemberPlaces,addMemberPlace,removeMemberPlace,getMemberTrips,saveMemberTrip,deleteMemberTrip,close(){database.close();}};
+  function changeEmail(userId,email){const normalized=String(email||'').trim().toLowerCase();if(normalized.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalized))throw Object.assign(Error('Enter a valid email address.'),{code:'INVALID_INPUT'});const existing=byEmail.get(normalized);if(existing&&existing.userId!==userId)throw Object.assign(Error('An account with this email already exists.'),{code:'EMAIL_EXISTS'});if(existing?.userId===userId)throw Object.assign(Error('This is already your account email.'),{code:'INVALID_INPUT'});updateEmail.run(normalized,userId);return publicUser(byId.get(userId));}
+  return {register,authenticate,createSession,getSession,deleteSession,updateProfile,changeEmail,getMemberPlaces,addMemberPlace,removeMemberPlace,getMemberTrips,saveMemberTrip,deleteMemberTrip,close(){database.close();}};
 }

@@ -684,7 +684,18 @@
         }
       });
       syncPlaces();
-      form.addEventListener('submit',async e=>{e.preventDefault();const nameInput=form.elements.fullName,nextName=nameInput.value.trim(),message=profileDashboard.querySelector('[data-profile-message]'),submit=form.querySelector('[type="submit"]'),nameError=validators.fullName(nextName);nameInput.setCustomValidity(nameError);if(nameError){form.reportValidity();return;}submit.disabled=true;submit.textContent='Saving…';message.className='profile-message profile-message--pending';message.textContent='Saving your details…';try{const result=await authRequest('/api/auth/profile',{fullName:nextName});Object.assign(session,result.user);form.elements.fullName.value=result.user.fullName;profileDashboard.querySelector('[data-profile-greeting]').textContent=result.user.fullName.split(' ')[0];message.className='profile-message profile-message--success';message.textContent='Your details have been saved to your account.';}catch(error){message.className='profile-message profile-message--error';message.textContent=error.message;}finally{submit.disabled=false;submit.textContent='Save details';}});
+      const emailButton=form.querySelector('[data-profile-email-save]');
+      emailButton.addEventListener('click',async()=>{
+        const input=form.elements.email,nextEmail=input.value.trim().toLowerCase(),message=form.querySelector('[data-profile-email-message]');
+        const emailError=validators.email(nextEmail);input.setCustomValidity(emailError);
+        if(emailError){input.reportValidity();return;}
+        if(nextEmail===(session.email||'').toLowerCase()){message.className='profile-message profile-message--error';message.textContent='This is already your account email.';return;}
+        emailButton.disabled=true;emailButton.textContent='Requesting change?';message.className='profile-message profile-message--pending';message.textContent='Requesting your email change?';
+        try{const result=await authRequest('/api/auth/profile',{email:nextEmail});if(result.emailChanged){session.email=result.user.email;input.value=result.user.email;message.textContent='Your sign-in email has been updated.';}else{message.textContent='Check your current and new inboxes for confirmation links. Your current email remains active until the change is confirmed.';}message.className='profile-message profile-message--success';}
+        catch(error){message.className='profile-message profile-message--error';message.textContent=error.message;}
+        finally{emailButton.disabled=false;emailButton.textContent='Change email';}
+      });
+      form.addEventListener('submit',async e=>{e.preventDefault();const nameInput=form.elements.fullName,nextName=nameInput.value.trim(),message=profileDashboard.querySelector('[data-profile-message]'),submit=form.querySelector('[type="submit"]'),nameError=validators.fullName(nextName);nameInput.setCustomValidity(nameError);if(nameError){form.reportValidity();return;}submit.disabled=true;submit.textContent='Saving…';message.className='profile-message profile-message--pending';message.textContent='Saving your details…';try{const result=await authRequest('/api/auth/profile',{fullName:nextName});Object.assign(session,result.user);form.elements.fullName.value=result.user.fullName;profileDashboard.querySelector('[data-profile-greeting]').textContent=result.user.fullName.split(' ')[0];message.className='profile-message profile-message--success';message.textContent='Your details have been saved to your account.';}catch(error){message.className='profile-message profile-message--error';message.textContent=error.message;}finally{submit.disabled=false;submit.textContent='Save name';}});
     }
   }
   document.querySelectorAll('[data-profile-logout]').forEach(button=>button.addEventListener('click',()=>signOut(button.dataset.homeUrl||'/',button)));
