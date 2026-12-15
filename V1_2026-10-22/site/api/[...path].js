@@ -32,7 +32,7 @@ const routes = [
   ["/api/publish-status", () => import("../backend/vercel-handlers/publish-status.js")],
   ["/api/revisions", () => import("../backend/vercel-handlers/revisions.js")],
   ["/api/saved-articles", () => import("../backend/vercel-handlers/saved-articles.js")],
-  ["/api/stripe/webhook", () => import("../backend/vercel-handlers/stripe/webhook.js")],
+  ["/api/safepay/webhook", () => import("../backend/vercel-handlers/safepay/webhook.js")],
   ["/api/trip-bookings", () => import("../backend/vercel-handlers/trip-bookings.js")],
 ];
 

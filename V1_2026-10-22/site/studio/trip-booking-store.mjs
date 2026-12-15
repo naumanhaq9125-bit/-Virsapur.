@@ -38,6 +38,7 @@ export function createTripBookingStore(file) {
     payment_amount: 'INTEGER',
     payment_currency: 'TEXT',
     checkout_session_id: 'TEXT',
+    safepay_tracker_id: 'TEXT',
     checkout_expires_at: 'TEXT',
     paid_at: 'TEXT',
     payment_intent_id: 'TEXT'
@@ -45,11 +46,12 @@ export function createTripBookingStore(file) {
   database.exec(`CREATE INDEX IF NOT EXISTS official_trip_bookings_inventory_idx ON official_trip_bookings(trip_id,status);
     CREATE INDEX IF NOT EXISTS official_trip_bookings_email_idx ON official_trip_bookings(email,created_at DESC);
     CREATE UNIQUE INDEX IF NOT EXISTS official_trip_bookings_checkout_idx ON official_trip_bookings(checkout_session_id) WHERE checkout_session_id IS NOT NULL;
-    CREATE TABLE IF NOT EXISTS stripe_webhook_events (event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, processed_at TEXT NOT NULL)`);
+    CREATE UNIQUE INDEX IF NOT EXISTS official_trip_bookings_safepay_idx ON official_trip_bookings(safepay_tracker_id) WHERE safepay_tracker_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS safepay_webhook_events (event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, processed_at TEXT NOT NULL)`);
 
   const columns = `id,trip_id AS tripId,user_id AS userId,trip_title AS tripTitle,full_name AS fullName,email,phone,seats,status,
     created_at AS createdAt,payment_status AS paymentStatus,payment_amount AS paymentAmount,payment_currency AS paymentCurrency,
-    checkout_session_id AS checkoutSessionId,checkout_expires_at AS checkoutExpiresAt,paid_at AS paidAt,payment_intent_id AS paymentIntentId`;
+    checkout_session_id AS checkoutSessionId,safepay_tracker_id AS safepayTrackerId,checkout_expires_at AS checkoutExpiresAt,paid_at AS paidAt,payment_intent_id AS paymentIntentId`;
   const usedSeats = database.prepare(`SELECT COALESCE(SUM(seats),0) AS seats FROM official_trip_bookings
     WHERE trip_id=? AND (status='confirmed' OR (status='pending' AND
       (payment_status IN ('not_required','paid_needs_review') OR
@@ -61,7 +63,7 @@ export function createTripBookingStore(file) {
   const allBookings = database.prepare(`SELECT ${columns} FROM official_trip_bookings ORDER BY created_at DESC`);
   const memberBookings = database.prepare(`SELECT ${columns} FROM official_trip_bookings WHERE user_id=? ORDER BY created_at DESC`);
   const bookingById = database.prepare(`SELECT ${columns} FROM official_trip_bookings WHERE id=?`);
-  const bookingBySession = database.prepare(`SELECT ${columns} FROM official_trip_bookings WHERE checkout_session_id=?`);
+  const bookingBySession = database.prepare(`SELECT ${columns} FROM official_trip_bookings WHERE safepay_tracker_id=?`);
 
   function available(tripId, capacity, excludeBookingId=null) {
     if (capacity === null || capacity === undefined || capacity === '') return null;
@@ -83,27 +85,28 @@ export function createTripBookingStore(file) {
       return bookingById.get(id);
     }catch(error){database.exec('ROLLBACK');throw error;}
   }
-  function setCheckoutSession(id, sessionId, expiresAt) {
-    database.prepare("UPDATE official_trip_bookings SET checkout_session_id=?,checkout_expires_at=? WHERE id=? AND payment_status IN ('checkout_pending','paid')").run(sessionId,expiresAt,id);
+  function setCheckoutSession(id, trackerId, expiresAt) {
+    database.prepare("UPDATE official_trip_bookings SET safepay_tracker_id=?,checkout_expires_at=? WHERE id=? AND payment_status IN ('checkout_pending','paid')").run(trackerId,expiresAt,id);
     return bookingById.get(id);
   }
   function cancelCheckout(id, reason='failed') {
     database.prepare("UPDATE official_trip_bookings SET status='cancelled',payment_status=? WHERE id=? AND payment_status='checkout_pending'").run(reason,id);
   }
-  function processStripeEvent(event) {
+  function processSafepayEvent(event,trackerState) {
     database.exec('BEGIN IMMEDIATE');
     try {
-      if (database.prepare('SELECT 1 FROM stripe_webhook_events WHERE event_id=?').get(event.id)) { database.exec('ROLLBACK'); return {duplicate:true,booking:null}; }
-      database.prepare('INSERT INTO stripe_webhook_events(event_id,event_type,processed_at) VALUES(?,?,?)').run(event.id,event.type,new Date().toISOString());
-      const session=event.data?.object||{};
-      const booking=(session.id&&bookingBySession.get(session.id))|| (session.metadata?.bookingId&&bookingById.get(session.metadata.bookingId));
+      const eventId=event.token||event.id;if(!eventId)throw new Error('Missing Safepay event id');
+      if (database.prepare('SELECT 1 FROM safepay_webhook_events WHERE event_id=?').get(eventId)) { database.exec('ROLLBACK'); return {duplicate:true,booking:null}; }
+      database.prepare('INSERT INTO safepay_webhook_events(event_id,event_type,processed_at) VALUES(?,?,?)').run(eventId,event.type,new Date().toISOString());
+      const session=event.data||{};
+      const booking=(session.tracker&&bookingBySession.get(session.tracker))|| (session.metadata?.order_id&&bookingById.get(session.metadata.order_id));
       if(!booking){database.exec('COMMIT');return {duplicate:false,booking:null};}
       let updated=null,newlyPaid=false,needsReview=false;
-      if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && session.payment_status==='paid'){
-        const intent=typeof session.payment_intent==='string'?session.payment_intent:session.payment_intent?.id||null;
+      if(event.type==='payment.succeeded' && trackerState==='TRACKER_ENDED'){
+        const intent=event.token||null;
         const expectedTotal=booking.paymentAmount*booking.seats;
-        const paymentMatches=Number(session.amount_total)===expectedTotal&&String(session.currency||'').toUpperCase()===String(booking.paymentCurrency||'').toUpperCase()&&(session.client_reference_id===booking.id||session.metadata?.bookingId===booking.id);
-        const expiry=booking.checkoutExpiresAt?Date.parse(booking.checkoutExpiresAt):Number(session.expires_at)*1000;
+        const paymentMatches=Number(session.amount)===expectedTotal&&String(session.currency||'').toUpperCase()===String(booking.paymentCurrency||'').toUpperCase()&&session.metadata?.order_id===booking.id;
+        const expiry=booking.checkoutExpiresAt?Date.parse(booking.checkoutExpiresAt):NaN;
         const holdActive=booking.status==='pending'&&booking.paymentStatus==='checkout_pending'&&Number.isFinite(expiry)&&expiry>Date.now();
         if(booking.paymentStatus==='paid'){
           updated=booking;
@@ -116,12 +119,6 @@ export function createTripBookingStore(file) {
           database.prepare("UPDATE official_trip_bookings SET status='confirmed',payment_status='paid',paid_at=COALESCE(paid_at,?),payment_intent_id=COALESCE(payment_intent_id,?) WHERE id=? AND payment_status='checkout_pending'").run(new Date().toISOString(),intent,booking.id);
           updated=bookingById.get(booking.id);
         }
-      } else if(event.type==='checkout.session.expired'){
-        database.prepare("UPDATE official_trip_bookings SET status='cancelled',payment_status='expired' WHERE id=? AND payment_status='checkout_pending'").run(booking.id);
-        updated=bookingById.get(booking.id);
-      } else if(event.type==='checkout.session.async_payment_failed'){
-        database.prepare("UPDATE official_trip_bookings SET status='cancelled',payment_status='failed' WHERE id=? AND payment_status='checkout_pending'").run(booking.id);
-        updated=bookingById.get(booking.id);
       }
       database.exec('COMMIT');
       return {duplicate:false,newlyPaid,needsReview,booking:updated};
@@ -133,7 +130,7 @@ export function createTripBookingStore(file) {
     try {
       const booking = bookingById.get(id);
       if (!booking) { database.exec('ROLLBACK'); return false; }
-      if(['paid','paid_needs_review'].includes(booking.paymentStatus) && ['declined','cancelled'].includes(status)) throw Object.assign(new Error('This booking has a Stripe payment. Process any refund in Stripe before changing its booking status.'),{statusCode:409});
+      if(['paid','paid_needs_review'].includes(booking.paymentStatus) && ['declined','cancelled'].includes(status)) throw Object.assign(new Error('This booking has a Safepay payment. Process any refund in Safepay before changing its booking status.'),{statusCode:409});
       if (status === 'confirmed' && booking.status !== 'confirmed') {
         const trip = trips.find(item => item.id === booking.tripId);
         const remaining = available(booking.tripId, trip?.capacity, id);
@@ -144,5 +141,5 @@ export function createTripBookingStore(file) {
       return {previousStatus:booking.status,booking:{...booking,status}};
     } catch (error) { database.exec('ROLLBACK'); throw error; }
   }
-  return {available,reserve,setCheckoutSession,cancelCheckout,processStripeEvent,list:()=>{expireOverdueHolds();return allBookings.all();},listForMember:userId=>{expireOverdueHolds();return memberBookings.all(userId);},updateStatus,close:()=>database.close()};
+  return {available,reserve,setCheckoutSession,cancelCheckout,processSafepayEvent,list:()=>{expireOverdueHolds();return allBookings.all();},listForMember:userId=>{expireOverdueHolds();return memberBookings.all(userId);},updateStatus,close:()=>database.close()};
 }

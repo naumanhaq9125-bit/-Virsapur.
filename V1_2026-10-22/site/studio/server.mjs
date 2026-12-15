@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join, normalize, resolve, relative, isAbsolute } from "node:path";
 import { createRequire } from "node:module";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
 import { prepareHeritageRecords } from "../src/heritage-spatial.mjs";
 import {validateHeritageIds} from "../src/heritage-relations.mjs";
 import {loadHeritageContext} from "../src/heritage-context.mjs";
@@ -14,7 +14,7 @@ import {createTripBookingStore} from './trip-booking-store.mjs';
 import {createBookingMailer} from './booking-mailer.mjs';
 import {validateContentInput} from '../src/cms/validation.mjs';
 import {isValidDateOnly,isValidPersonName} from '../src/input-validation.mjs';
-import Stripe from 'stripe';
+import Safepay from '@sfpy/node-core';
 
 const root = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(/^\/(.:)/, "$1"));
 try { process.loadEnvFile(join(root,".env")); } catch(error) { if(error.code!=="ENOENT") throw error; }
@@ -45,8 +45,10 @@ const savedArticlesStore=createSavedArticlesStore(join(runtimeRoot,'saved-articl
 const memberAuthStore=createMemberAuthStore(join(runtimeRoot,'member-accounts.sqlite'));
 const tripBookingStore=createTripBookingStore(join(runtimeRoot,'official-trip-bookings.sqlite'));
 const bookingMailer=createBookingMailer();
-const stripe=process.env.STRIPE_SECRET_KEY?new Stripe(process.env.STRIPE_SECRET_KEY):null;
-const stripePaymentsEnabled=process.env.PAYMENT_MODE==='stripe'&&Boolean(stripe)&&Boolean(process.env.STRIPE_WEBHOOK_SECRET);
+const safepayHost=process.env.SAFEPAY_ENV==='sandbox'?'https://sandbox.api.getsafepay.com':'https://api.getsafepay.com';
+const safepayEnvironment=process.env.SAFEPAY_ENV==='sandbox'?'sandbox':'production';
+const safepay=process.env.SAFEPAY_SECRET_KEY?new Safepay(process.env.SAFEPAY_SECRET_KEY,{authType:'secret',host:safepayHost}):null;
+const safepayPaymentsEnabled=process.env.PAYMENT_MODE==='safepay'&&['sandbox','production'].includes(process.env.SAFEPAY_ENV)&&['CYBERSOURCE','MPGS'].includes(process.env.SAFEPAY_INTENT||'CYBERSOURCE')&&Boolean(safepay&&process.env.SAFEPAY_API_KEY&&process.env.SAFEPAY_WEBHOOK_SECRET);
 const tripBookingAttempts=new Map();
 mime['.mjs']='text/javascript; charset=utf-8';
 try { await stat(ordersFile); } catch { await writeFile(ordersFile,"[]\n"); }
@@ -120,7 +122,7 @@ function publishLocalProduction(){
   });
   return productionBuilding;
 }
-if(process.env.PAYMENT_MODE==='stripe'&&!stripePaymentsEnabled)console.warn('Stripe Checkout is not active: set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in .env, then restart.');
+if(process.env.PAYMENT_MODE==='safepay'&&!safepayPaymentsEnabled)console.warn('Safepay Checkout is not active: set SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY and SAFEPAY_WEBHOOK_SECRET in .env, then restart.');
 await rebuild();
 
 function safeStatic(base,urlPath){const requested=decodeURIComponent(urlPath).replace(/^\/+/,"");const candidate=resolve(base,normalize(requested||"index.html"));const rel=relative(resolve(base),candidate);if(rel.startsWith('..')||isAbsolute(rel))throw new Error("Unsafe path");return candidate;}
@@ -137,13 +139,17 @@ const server=createServer(async(req,res)=>{
     if(!['GET','HEAD','POST','PUT','PATCH','DELETE'].includes(req.method))return json(res,405,{error:'Method not allowed.'});
     if(['POST','PUT','PATCH'].includes(req.method)&&!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return json(res,415,{error:'JSON content type required.'});
     res.setHeader('x-content-type-options','nosniff');
-    if(path==='/api/stripe/webhook'&&req.method==='POST'){
-      if(!stripe)return json(res,503,{ok:false,error:'Stripe is not configured on this server.'});
-      if(!process.env.STRIPE_WEBHOOK_SECRET)return json(res,503,{ok:false,error:'Stripe webhook signing secret is not configured.'});
-      let event;
-      try{event=stripe.webhooks.constructEvent(await rawBody(req),req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);}
-      catch(error){return json(res,400,{ok:false,error:'Invalid Stripe webhook signature.'});}
-      const result=tripBookingStore.processStripeEvent(event);
+    if(path==='/api/safepay/webhook'&&req.method==='POST'){
+      if(!safepayPaymentsEnabled)return json(res,503,{ok:false,error:'Safepay is not configured on this server.'});
+      const raw=await rawBody(req),signature=String(req.headers['x-sfpy-signature']||'').trim().replace(/^sha512=/i,'');let event;
+      try{const expected=createHmac('sha512',process.env.SAFEPAY_WEBHOOK_SECRET).update(raw).digest(),supplied=Buffer.from(signature,'hex');if(supplied.length!==expected.length||!timingSafeEqual(expected,supplied))throw new Error('signature mismatch');event=JSON.parse(raw.toString('utf8'));}
+      catch(error){return json(res,400,{ok:false,error:'Invalid Safepay webhook signature.'});}
+      if(!['payment.succeeded','payment.failed'].includes(event.type))return json(res,200,{received:true,ignored:true});
+      if(event.merchant_api_key!==process.env.SAFEPAY_API_KEY)return json(res,400,{ok:false,error:'Safepay webhook account does not match this site.'});
+      const tracker=event.data?.tracker;if(typeof tracker!=='string')return json(res,200,{received:true,ignored:true});
+      let result;
+      try{const current=await safepay.reporter.payments.fetch(tracker),state=current?.data?.tracker?.state||current?.data?.state;result=tripBookingStore.processSafepayEvent(event,state);}
+      catch(error){console.error('Safepay payment verification failed:',error.code||error.message);return json(res,502,{ok:false,error:'Safepay payment verification could not be completed.'});}
       if(result.newlyPaid&&result.booking){
         const events=JSON.parse(await readFile(safeContentPath('events'),'utf8'));
         const trip=events.find(item=>item.id===result.booking.tripId);
@@ -177,7 +183,7 @@ const server=createServer(async(req,res)=>{
       const open=trip.registrationState==='open'&&Number.isFinite(Date.parse(trip.end))&&Date.parse(trip.end)>=Date.now();
       const seatPrice=Number(trip.commerce?.amount);
       const hasSeatPrice=Number.isFinite(seatPrice)&&seatPrice>0&&Math.abs(seatPrice*100-Math.round(seatPrice*100))<=1e-6&&String(trip.commerce?.currency||'PKR').toUpperCase()==='PKR';
-      return json(res,200,{ok:true,availableSeats:open?remaining:0,capacity:trip.capacity??null,registrationState:open?'open':'closed',paymentRequired:process.env.PAYMENT_MODE==='stripe',paymentConfigured:stripePaymentsEnabled,checkoutEnabled:stripePaymentsEnabled&&hasSeatPrice,seatPrice:hasSeatPrice?seatPrice:null,currency:String(trip.commerce?.currency||'PKR').toUpperCase()});
+      return json(res,200,{ok:true,availableSeats:open?remaining:0,capacity:trip.capacity??null,registrationState:open?'open':'closed',paymentRequired:process.env.PAYMENT_MODE==='safepay',paymentConfigured:safepayPaymentsEnabled,checkoutEnabled:safepayPaymentsEnabled&&hasSeatPrice,seatPrice:hasSeatPrice?seatPrice:null,currency:String(trip.commerce?.currency||'PKR').toUpperCase()});
     }
     if(path==='/api/trip-bookings'&&req.method==='POST'){
       const account=authenticatedUser(req);
@@ -195,26 +201,21 @@ const server=createServer(async(req,res)=>{
       const trip=events.find(item=>item.id===tripId&&item.status==='published'&&item.scheduleType==='heritage-trip');
       if(!trip||trip.registrationState!=='open'||!Number.isFinite(Date.parse(trip.end))||Date.parse(trip.end)<Date.now())return json(res,409,{ok:false,error:'Reservations are closed for this trip.'});
       if(bookingAction==='pay'){
-        if(process.env.PAYMENT_MODE!=='stripe')return json(res,409,{ok:false,error:'Online payment is not enabled. Choose Request to book instead.'});
-        if(!stripe||!process.env.STRIPE_WEBHOOK_SECRET)return json(res,503,{ok:false,error:'Stripe Checkout needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in .env. Restart the server after setup.'});
+        if(process.env.PAYMENT_MODE!=='safepay')return json(res,409,{ok:false,error:'Online payment is not enabled. Choose Request to book instead.'});
+        if(!safepayPaymentsEnabled)return json(res,503,{ok:false,error:'Safepay Checkout needs SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY and SAFEPAY_WEBHOOK_SECRET in .env. Restart the server after setup.'});
         const amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toLowerCase();
         if(!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-6||amount>999999.99)return json(res,409,{ok:false,error:'The admin has not set a valid per-seat price for this trip yet.'});
         if(currency!=='pkr')return json(res,409,{ok:false,error:'Official trip checkout currently requires a PKR seat price.'});
         const booking=tripBookingStore.reserve({trip,userId:account.id,fullName,email,phone,seats,payment:{amount:Math.round(amount*100),currency:currency.toUpperCase()}});
         try{
           const origin=String(process.env.SITE_ORIGIN||localProductionOrigin).replace(/\/$/,'');
-          const session=await stripe.checkout.sessions.create({
-            mode:'payment',customer_email:email,client_reference_id:booking.id,
-            expires_at:Math.floor(Date.now()/1000)+30*60,
-            line_items:[{quantity:seats,price_data:{currency,unit_amount:Math.round(amount*100),product_data:{name:trip.title,description:String(trip.summary||'Official Virsapur heritage trip').slice(0,500)}}}],
-            metadata:{bookingId:booking.id,tripId:trip.id,userId:account.id},
-            payment_intent_data:{metadata:{bookingId:booking.id,tripId:trip.id}},
-            success_url:`${origin}/profile/bookings/?checkout=success`,
-            cancel_url:`${origin}/trips/${encodeURIComponent(trip.slug||trip.id)}/?checkout=cancelled#reserve`
-          },{idempotencyKey:`virsapur-${booking.id}`});
-          tripBookingStore.setCheckoutSession(booking.id,session.id,new Date(session.expires_at*1000).toISOString());
-          return json(res,201,{ok:true,checkoutUrl:session.url,booking:tripBookingStore.listForMember(account.id).find(item=>item.id===booking.id)});
-        }catch(error){tripBookingStore.cancelCheckout(booking.id);console.error('Stripe Checkout session creation failed:',error.code||error.message);return json(res,502,{ok:false,error:'Secure checkout could not be started. No payment was collected; please try again.'});}
+          const payment=await safepay.payments.session.setup({merchant_api_key:process.env.SAFEPAY_API_KEY,intent:process.env.SAFEPAY_INTENT||'CYBERSOURCE',mode:'payment',entry_mode:'raw',currency:currency.toUpperCase(),amount:Math.round(amount*100)*seats,metadata:{order_id:booking.id,bookingId:booking.id,tripId:trip.id,userId:account.id}});
+          const tracker=payment?.data?.tracker?.token;if(typeof tracker!=='string'||!/^track_[a-zA-Z0-9-]+$/.test(tracker))throw new Error('Safepay did not return a valid tracker.');
+          const passport=await safepay.client.passport.create(),tbt=passport?.data;if(typeof tbt!=='string'||!tbt)throw new Error('Safepay passport token is missing.');
+          const checkoutUrl=safepay.checkout.createCheckoutUrl({env:safepayEnvironment,tracker,tbt,source:'hosted',order_id:booking.id,redirect_url:`${origin}/profile/bookings/?checkout=success`,cancel_url:`${origin}/trips/${encodeURIComponent(trip.slug||trip.id)}/?checkout=cancelled#reserve`});
+          tripBookingStore.setCheckoutSession(booking.id,tracker,new Date(Date.now()+60*60*1000).toISOString());
+          return json(res,201,{ok:true,checkoutUrl,booking:tripBookingStore.listForMember(account.id).find(item=>item.id===booking.id)});
+        }catch(error){tripBookingStore.cancelCheckout(booking.id);console.error('Safepay checkout session creation failed:',error.code||error.message);return json(res,502,{ok:false,error:'Secure checkout could not be started. No payment was collected; please try again.'});}
       }
       const booking=tripBookingStore.reserve({trip,userId:account.id,fullName,email,phone,seats});
       return json(res,201,{ok:true,booking});

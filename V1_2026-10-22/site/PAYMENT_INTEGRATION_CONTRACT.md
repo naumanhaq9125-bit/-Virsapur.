@@ -1,27 +1,29 @@
-# Stripe checkout for official heritage trips
+# Safepay checkout for official heritage trips
 
 ## Runtime setup
 
-The local Node server handles Stripe Checkout and booking webhooks. The static site never receives or embeds a Stripe secret key.
+Official trip reservations support both **Request to book** and paid **Pay & book**. The browser only receives Safepay's hosted checkout URL; Safepay credentials stay server side.
 
-- `PAYMENT_MODE=disabled` keeps the existing no-payment booking request flow.
-- `PAYMENT_MODE=stripe` enables paid reservations when `STRIPE_SECRET_KEY` is configured.
-- `STRIPE_WEBHOOK_SECRET` is required for verified booking status updates.
-- For local development, run `stripe listen --forward-to 127.0.0.1:4173/api/stripe/webhook` and put the listener's `whsec_...` value in `.env`.
-- Restart `node studio/server.mjs` after changing `.env`.
+- `PAYMENT_MODE=disabled` keeps the no-payment request flow.
+- `PAYMENT_MODE=safepay` enables paid reservations when all three Safepay keys are configured.
+- `SAFEPAY_ENV=sandbox` uses the sandbox host; set it to `production` for live payments.
+- `SAFEPAY_INTENT` selects `CYBERSOURCE` or `MPGS`; confirm which payment channel is enabled for the merchant account.
+- Do not expose `SAFEPAY_SECRET_KEY` or `SAFEPAY_WEBHOOK_SECRET` in client code or Git.
 
-Start with Stripe test keys (`sk_test_...`) and test card numbers from Stripe's documentation. Never commit `.env`, paste secret keys into chat, or place them in browser code.
+Set `SITE_ORIGIN` to the public site origin. Configure the Safepay webhook endpoint as `https://<your-domain>/api/safepay/webhook`, subscribe to `payment.succeeded` and `payment.failed`, then use that endpoint's shared secret as `SAFEPAY_WEBHOOK_SECRET`.
 
-## Admin trip pricing
+## Checkout and booking safety
 
-Official trip records have a `commerce.amount` per-seat price in PKR, separate from `officialTrip.budget`, which is informational. Admins set the price in Studio before opening paid reservations. The server reads the saved trip, verifies its price/currency and availability, then creates a Stripe-hosted Checkout Session. The browser cannot supply the charge amount.
+Official trip records store a per-seat PKR price in `commerce.amount`. The server loads the published trip, checks its price, capacity and registration state, reserves seats atomically, then creates a Safepay payment tracker, passport token and hosted checkout URL. It does not accept a client-supplied charge amount.
 
-## Booking and payment states
+Checkout holds seats for up to one hour, matching Safepay's passport token lifetime. A return redirect does not count as proof of payment. Booking status is reconciled against Safepay's tracker API, and a verified HMAC webhook at `/api/safepay/webhook` triggers the same reconciliation. The database confirms seats only when the tracker state, amount, currency, booking reference, user/trip details and remaining capacity match. Mismatches are marked for payment review.
 
-Starting Checkout writes a `pending` booking in `studio-data/official-trip-bookings.sqlite` with a 30-minute seat hold, Stripe Checkout Session ID, amount and currency. Checkout expiration or failed payment releases the hold. A verified, idempotently processed Stripe webhook marks a paid reservation `confirmed` and sends the existing confirmation email when SMTP is configured.
+No card data or provider secrets are stored by Virsapur. Refunds are not automated; admins must handle refunds in Safepay before changing a paid booking. Existing Stripe columns/IDs remain in place for historical bookings and are not used for new checkout.
 
-Stripe webhook event IDs are recorded in `stripe_webhook_events`. Card details and provider secrets are never stored in Virsapur's database. Refunds are not automated: an administrator must handle a refund in Stripe before changing a paid booking.
+## Database migration
 
-## Scope
+After migration `20261203010000_reconcile_stripe_before_releasing_seats.sql` has been applied, apply `backend/supabase/migrations/20261215120000_safepay_official_trip_checkout.sql` in the SQL Editor of the same Supabase project. It adds a unique Safepay tracker field and changes the atomic reconciliation function while preserving legacy booking rows.
 
-This implementation covers the active local Node/SQLite workflow. The dormant hosted Supabase/Vercel CMS path has no hosted Stripe webhook backend. A real public deployment needs a reachable HTTPS Node payment endpoint and webhook URL before it can accept production payments.
+## Sandbox to live
+
+Set `PAYMENT_MODE=safepay`, `SAFEPAY_ENV=sandbox`, and sandbox API/webhook credentials in a protected Vercel Preview environment. Configure the Preview endpoint URL and test successful payment, failed attempts, webhook retries, booking status updates and amount/currency mismatch handling. For Production, set `SAFEPAY_ENV=production` and use credentials and webhook shared secret from the live Safepay dashboard. Safepay requires a live account and enabled payment methods before accepting real payments.

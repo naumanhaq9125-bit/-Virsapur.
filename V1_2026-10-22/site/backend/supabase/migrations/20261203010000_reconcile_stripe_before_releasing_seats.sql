@@ -1,5 +1,5 @@
 -- Apply after 20261202210000_repair_live_trip_reservations.sql.
--- Expiring a local timer is not proof that Stripe did not collect payment.
+-- Expiring a local timer is not proof that a payment provider did not collect payment.
 begin;
 
 alter table public.official_trip_bookings drop constraint if exists official_trip_bookings_status_check;

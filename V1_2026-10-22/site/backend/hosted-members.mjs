@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
 import { cmsConfig } from '../src/cms/config.mjs';
 import { createSupabaseProvider } from '../src/cms/providers/supabase.mjs';
 import { isValidDateOnly, isValidPersonName } from '../src/input-validation.mjs';
@@ -60,26 +60,29 @@ function cleanTrip(input,existing,allowedPlaceIds){
   return {id:input.id,tripName:input.tripName.trim(),startingLocation:input.startingLocation.trim(),startDate:input.startDate,endDate:input.endDate,travelerGroup:input.travelerGroup,travelerCount:Number(input.travelerCount),transportation:input.transportation,tripType:input.tripType,budget:input.budget==null||input.budget===''?null:Number(input.budget),travelPace:input.travelPace,destinations:input.destinations.map(stop=>({id:stop.id,day:Number(stop.day)})),...(input.status==='completed'?{status:'completed',completedAt:input.completedAt||now}:{}),createdAt:existing?.createdAt||now,updatedAt:now};
 }
 
-export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRateLimit,member=requireMember,fetcher=globalThis.fetch,stripeClient}={}){
+export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRateLimit,member=requireMember,fetcher=globalThis.fetch,safepayClient}={}){
   const tripBookingsEnabled=()=>env.PRODUCTION_CMS_ENABLED==='true'&&env.TRIP_BOOKINGS_ENABLED==='true';
   const available=()=>json({ok:false,error:'Not found.'},404);
-  let stripePromise;
-  const stripeFor=()=>stripePromise??=(stripeClient?Promise.resolve(stripeClient):import('stripe').then(({default:Stripe})=>new Stripe(env.STRIPE_SECRET_KEY)));
-  const stripeReady=()=>env.PAYMENT_MODE==='stripe'&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_WEBHOOK_SECRET);
-  async function reconcileCheckout(cms,booking,eventType){
-    if(!booking?.stripe_session_id)return booking;
-    const session=await (await stripeFor()).checkout.sessions.retrieve(booking.stripe_session_id);
-    if(session.id!==booking.stripe_session_id)throw error('Stripe checkout does not match this booking.',502);
-    const outcome=session.payment_status==='paid'?'paid':session.status==='expired'?'expired':eventType==='checkout.session.async_payment_failed'?'failed':'open';
-    const paymentMatches=session.client_reference_id===booking.id&&session.metadata?.bookingId===booking.id&&session.metadata?.tripId===booking.trip_id&&session.metadata?.userId===booking.user_id;
-    const rows=await cms.rpc('reconcile_official_trip_checkout',{p_booking_id:booking.id,p_session_id:session.id,p_outcome:outcome,p_payment_matches:paymentMatches,p_payment_intent_id:typeof session.payment_intent==='string'?session.payment_intent:null,p_amount:Number.isSafeInteger(session.amount_total)?session.amount_total:null,p_currency:String(session.currency||'').toUpperCase()});
+  let safepayPromise;
+  const safepayHost=()=>env.SAFEPAY_ENV==='sandbox'?'https://sandbox.api.getsafepay.com':'https://api.getsafepay.com';
+  const safepayEnvironment=()=>env.SAFEPAY_ENV==='sandbox'?'sandbox':'production';
+  const safepayFor=()=>safepayPromise??=(safepayClient?Promise.resolve(safepayClient):import('@sfpy/node-core').then(({default:Safepay})=>new Safepay(env.SAFEPAY_SECRET_KEY,{authType:'secret',host:safepayHost()})));
+  const safepayReady=()=>env.PAYMENT_MODE==='safepay'&&['sandbox','production'].includes(env.SAFEPAY_ENV)&&['CYBERSOURCE','MPGS'].includes(env.SAFEPAY_INTENT||'CYBERSOURCE')&&Boolean(env.SAFEPAY_API_KEY&&env.SAFEPAY_SECRET_KEY&&env.SAFEPAY_WEBHOOK_SECRET);
+  async function reconcileCheckout(cms,booking){
+    if(!booking?.safepay_tracker_id)return booking;
+    const safepay=await safepayFor(),result=await safepay.reporter.payments.fetch(booking.safepay_tracker_id),data=result?.data||{},tracker=data.tracker||data;
+    if(tracker.token!==booking.safepay_tracker_id)throw error('Safepay payment does not match this booking.',502);
+    const outcome=tracker.state==='TRACKER_ENDED'?'paid':['TRACKER_CANCELLED','TRACKER_EXPIRED','TRACKER_REVERSED','TRACKER_VOIDED'].includes(tracker.state)?'expired':'open';
+    const quote=tracker.purchase_totals?.quote_amount||tracker.purchase_totals?.base_amount||{},amount=Number.isSafeInteger(quote.amount)?quote.amount:null,currency=String(quote.currency||'').toUpperCase(),clientKey=typeof tracker.client==='string'?tracker.client:tracker.client?.api_key,metadataValue=key=>{const value=tracker.metadata?.[key];return typeof value==='string'?value:value?.value;};
+    const paymentMatches=clientKey===env.SAFEPAY_API_KEY&&Number(tracker.purchase_totals?.quote_amount?.amount)===booking.payment_amount&&currency===booking.payment_currency&&metadataValue('order_id')===booking.id&&metadataValue('tripId')===booking.trip_id&&metadataValue('userId')===booking.user_id;
+    const rows=await cms.rpc('reconcile_official_trip_checkout',{p_booking_id:booking.id,p_tracker_id:tracker.token,p_outcome:outcome,p_payment_matches:paymentMatches,p_payment_intent_id:typeof data.action?.token==='string'?data.action.token:null,p_amount:amount,p_currency:currency});
     return rows?.[0]||booking;
   }
   async function reconcileDueHolds(cms,tripId){
-    if(!stripeReady())return;
+    if(!safepayReady())return;
     const due=await cms.request('/rest/v1/official_trip_bookings',{query:{select:'*',trip_id:`eq.${tripId}`,status:'eq.pending_payment',payment_status:'eq.checkout_pending',hold_expires_at:`lte.${new Date().toISOString()}`,order:'hold_expires_at.asc',limit:'25'}});
-    for(const booking of due)if(booking.stripe_session_id){
-      try{await reconcileCheckout(cms,booking);}catch(e){console.error('Stripe seat hold verification failed',{bookingId:booking.id,status:e?.status||502,name:e?.name||'Error'});throw Object.assign(error('Seat availability is being verified. Please try again shortly.',503),{publicMessage:true});}
+    for(const booking of due)if(booking.safepay_tracker_id){
+      try{await reconcileCheckout(cms,booking);}catch(e){console.error('Safepay seat hold verification failed',{bookingId:booking.id,status:e?.status||502,name:e?.name||'Error'});throw Object.assign(error('Seat availability is being verified. Please try again shortly.',503),{publicMessage:true});}
     }
   }
   return {
@@ -178,7 +181,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
       if(!tripBookingsEnabled())return available();if(!['GET','POST'].includes(request.method))return methodNotAllowed(['GET','POST']);
       try{if(request.method==='POST')requireSameOrigin(request);const cms=provider(env,fetcher),url=new URL(request.url);
         if(request.method==='GET'){
-          const tripId=url.searchParams.get('tripId')||'';if(!validId(tripId))throw error('Choose a valid trip.',422);await rateLimit(request,'trip-bookings-availability',60,60);const trip=await liveTrip(cms,tripId);await reconcileDueHolds(cms,tripId);const used=Number(await cms.rpc('official_trip_seats_used',{p_trip_id:tripId})),open=trip.registrationState==='open'&&Date.parse(trip.end)>=Date.now(),remaining=trip.capacity==null?null:Math.max(0,Number(trip.capacity)-used),amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toUpperCase(),priceValid=Number.isFinite(amount)&&amount>0&&Math.abs(amount*100-Math.round(amount*100))<=1e-6&&currency==='PKR',paymentRequired=env.PAYMENT_MODE==='stripe',paymentConfigured=Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_WEBHOOK_SECRET);
+          const tripId=url.searchParams.get('tripId')||'';if(!validId(tripId))throw error('Choose a valid trip.',422);await rateLimit(request,'trip-bookings-availability',60,60);const trip=await liveTrip(cms,tripId);await reconcileDueHolds(cms,tripId);const used=Number(await cms.rpc('official_trip_seats_used',{p_trip_id:tripId})),open=trip.registrationState==='open'&&Date.parse(trip.end)>=Date.now(),remaining=trip.capacity==null?null:Math.max(0,Number(trip.capacity)-used),amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toUpperCase(),priceValid=Number.isFinite(amount)&&amount>0&&Math.abs(amount*100-Math.round(amount*100))<=1e-6&&currency==='PKR',paymentRequired=env.PAYMENT_MODE==='safepay',paymentConfigured=safepayReady();
           return json({ok:true,availableSeats:open?remaining:0,capacity:trip.capacity??null,registrationState:open?'open':'closed',paymentRequired, paymentConfigured,checkoutEnabled:paymentRequired&&paymentConfigured&&priceValid,seatPrice:priceValid?amount:null,currency});
         }
         const auth=await member(request);await rateLimit(request,'trip-bookings-create',8,3600);const input=await readJson(request,4096);if(!input||Object.keys(input).some(key=>!['tripId','fullName','email','phone','seats','bookingAction'].includes(key)))throw error('Only reservation details can be submitted.',422);
@@ -186,7 +189,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         const tripId=String(input.tripId||''),profile=await profileFor(cms,auth.user),fullName=String(profile?.full_name||auth.user.user_metadata?.full_name||'').trim(),email=String(auth.user.email||'').trim().toLowerCase(),phone=typeof input.phone==='string'?input.phone.trim():'',seats=input.seats;
         if(!validId(tripId)||fullName.length<2||fullName.length>80||!isValidPersonName(fullName)||!emailValid(email)||phone.length>40||!/^[+()\d\s.-]*$/.test(phone)||!Number.isInteger(seats)||seats<1||seats>10)throw error('Check your account name, phone number and number of seats.',422);
         const trip=await liveTrip(cms,tripId);if(trip.registrationState!=='open'||Date.parse(trip.end)<Date.now())throw error('Reservations are closed for this trip.',409);await reconcileDueHolds(cms,tripId);
-        const pay=input.bookingAction==='pay';if(pay&&(env.PAYMENT_MODE!=='stripe'||!env.STRIPE_SECRET_KEY||!env.STRIPE_WEBHOOK_SECRET))throw error('Online payment is not configured. Choose Request to book instead.',409);
+        const pay=input.bookingAction==='pay';if(pay&&!safepayReady())throw error('Online payment is not configured. Choose Request to book instead.',409);
         const amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toLowerCase();if(pay&&(!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-6||amount>999999.99||currency!=='pkr'))throw error('The admin has not set a valid PKR seat price for this trip.',409);
         const bookingId=`VT-${randomUUID()}`;let bookingRows;
         try{bookingRows=await cms.rpc('create_official_trip_booking',{p_booking_id:bookingId,p_trip_id:tripId,p_trip_slug:trip.slug||trip.id,p_trip_title:trip.title,p_user_id:auth.user.id,p_full_name:fullName,p_email:email,p_phone:phone,p_seats:seats,p_status:pay?'pending_payment':'pending'});}
@@ -197,8 +200,11 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         }
         const booking=bookingRows?.[0];if(!booking)throw error('The reservation was not saved.',503);
         if(pay){
-          try{const stripe=await stripeFor(),origin=String(env.SITE_ORIGIN||new URL(request.url).origin).replace(/\/$/,''),session=await stripe.checkout.sessions.create({mode:'payment',customer_email:email,client_reference_id:bookingId,expires_at:Math.floor(Date.now()/1000)+30*60,line_items:[{quantity:seats,price_data:{currency,unit_amount:Math.round(amount*100),product_data:{name:trip.title,description:String(trip.summary||'Official Virsapur heritage trip').slice(0,500)}}}],metadata:{bookingId,tripId,userId:auth.user.id},payment_intent_data:{metadata:{bookingId,tripId,userId:auth.user.id}},success_url:`${origin}/profile/bookings/?checkout=success`,cancel_url:`${origin}/trips/${encodeURIComponent(trip.slug||trip.id)}/?checkout=cancelled#reserve`},{idempotencyKey:`virsapur-${bookingId}`});
-            await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${bookingId}`,status:'eq.pending_payment'},body:{stripe_session_id:session.id,hold_expires_at:new Date(session.expires_at*1000).toISOString(),payment_amount:Math.round(amount*100)*seats,payment_currency:currency.toUpperCase()},headers:{Prefer:'return=minimal'}});return json({ok:true,checkoutUrl:session.url,booking:{id:booking.id,tripId:booking.trip_id,tripTitle:booking.trip_title,seats:booking.seats,status:booking.status,paymentStatus:'checkout_pending'}},201);
+          try{const safepay=await safepayFor(),origin=String(env.SITE_ORIGIN||new URL(request.url).origin).replace(/\/$/,''),payment=await safepay.payments.session.setup({merchant_api_key:env.SAFEPAY_API_KEY,intent:env.SAFEPAY_INTENT||'CYBERSOURCE',mode:'payment',entry_mode:'raw',currency:currency.toUpperCase(),amount:Math.round(amount*100)*seats,metadata:{order_id:bookingId,bookingId,tripId,userId:auth.user.id}}),tracker=payment?.data?.tracker?.token;
+            if(typeof tracker!=='string'||!/^track_[a-zA-Z0-9-]+$/.test(tracker))throw error('Safepay did not return a valid payment tracker.',502);
+            const passport=await safepay.client.passport.create(),tbt=passport?.data;if(typeof tbt!=='string'||!tbt)throw error('Safepay could not authorize the checkout session.',502);
+            const checkoutUrl=safepay.checkout.createCheckoutUrl({env:safepayEnvironment(),tracker,tbt,source:'hosted',order_id:bookingId,redirect_url:`${origin}/profile/bookings/?checkout=success`,cancel_url:`${origin}/trips/${encodeURIComponent(trip.slug||trip.id)}/?checkout=cancelled#reserve`});
+            await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${bookingId}`,status:'eq.pending_payment'},body:{safepay_tracker_id:tracker,hold_expires_at:new Date(Date.now()+60*60*1000).toISOString(),payment_amount:Math.round(amount*100)*seats,payment_currency:currency.toUpperCase()},headers:{Prefer:'return=minimal'}});return json({ok:true,checkoutUrl,booking:{id:booking.id,tripId:booking.trip_id,tripTitle:booking.trip_title,seats:booking.seats,status:booking.status,paymentStatus:'checkout_pending'}},201);
           }catch(e){await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${bookingId}`,status:'eq.pending_payment'},body:{status:'cancelled',payment_status:'failed'},headers:{Prefer:'return=minimal'}}).catch(()=>{});throw e;}
         }
         return json({ok:true,booking:{id:booking.id,tripId:booking.trip_id,tripTitle:booking.trip_title,fullName:booking.full_name,email:booking.email,phone:booking.phone,seats:booking.seats,status:booking.status,paymentStatus:booking.payment_status,createdAt:booking.created_at}},201);
@@ -207,26 +213,27 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
     async memberBookings(request){
       if(!tripBookingsEnabled())return available();if(request.method!=='GET')return methodNotAllowed(['GET']);
       try{const auth=await member(request),cms=provider(env,fetcher),rows=await cms.request('/rest/v1/official_trip_bookings',{query:{select:'*',user_id:`eq.${auth.user.id}`,order:'created_at.desc,id.desc',limit:'500'}});let checked=0;for(let i=0;i<rows.length;i++){
-          const row=rows[i];if(!stripeReady()||!row.stripe_session_id||!['checkout_pending','expired','failed','paid_needs_review'].includes(row.payment_status)||checked>=10||Date.now()-Date.parse(row.created_at)>7*86400000)continue;
-          checked++;try{rows[i]=await reconcileCheckout(cms,row);}catch(e){console.error('Stripe booking verification failed',{bookingId:row.id,status:e?.status||502,name:e?.name||'Error'});rows[i]={...row,verification_pending:true};}
+          const row=rows[i];if(!safepayReady()||!row.safepay_tracker_id||!['checkout_pending','expired','failed','paid_needs_review'].includes(row.payment_status)||checked>=10||Date.now()-Date.parse(row.created_at)>7*86400000)continue;
+          checked++;try{rows[i]=await reconcileCheckout(cms,row);}catch(e){console.error('Safepay booking verification failed',{bookingId:row.id,status:e?.status||502,name:e?.name||'Error'});rows[i]={...row,verification_pending:true};}
         }return json({ok:true,items:rows.map(row=>({...bookingRecord(row),verificationPending:row.verification_pending===true}))});}catch(e){return responseError(e);}
     },
     async adminBookings(request){
       if(!tripBookingsEnabled())return available();if(!['GET','PATCH'].includes(request.method))return methodNotAllowed(['GET','PATCH']);
       try{const {user}=await requireAdmin(request,['owner','editor']),cms=provider(env,fetcher);if(request.method==='GET'){const rows=await cms.request('/rest/v1/official_trip_bookings',{query:{select:'*',order:'created_at.desc,id.desc',limit:'500'}});return json({ok:true,items:rows.map(bookingRecord)});}
-        requireMutationProtection(request);const id=decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)||'');if(!/^VT-[0-9a-f-]{36}$/i.test(id))throw error('Choose a valid booking.',422);const input=await readJson(request,2048);if(!['confirmed','declined','cancelled'].includes(input?.status)||Object.keys(input).some(key=>key!=='status'))throw error('Choose an allowed booking status.',422);const result=await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${id}`,status:'in.(pending,confirmed)',payment_status:'not.in.(paid,paid_needs_review)'},body:{status:input.status,reviewed_by:user.id,reviewed_at:new Date().toISOString()},headers:{Prefer:'return=representation'}});if(!result.length)throw error('Booking not found, already changed, or has a Stripe payment requiring separate review.',409);return json({ok:true,items:(await cms.request('/rest/v1/official_trip_bookings',{query:{select:'*',order:'created_at.desc,id.desc',limit:'500'}})).map(bookingRecord)});
+        requireMutationProtection(request);const id=decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)||'');if(!/^VT-[0-9a-f-]{36}$/i.test(id))throw error('Choose a valid booking.',422);const input=await readJson(request,2048);if(!['confirmed','declined','cancelled'].includes(input?.status)||Object.keys(input).some(key=>key!=='status'))throw error('Choose an allowed booking status.',422);const result=await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${id}`,status:'in.(pending,confirmed)',payment_status:'not.in.(paid,paid_needs_review)'},body:{status:input.status,reviewed_by:user.id,reviewed_at:new Date().toISOString()},headers:{Prefer:'return=representation'}});if(!result.length)throw error('Booking not found, already changed, or has a Safepay payment requiring separate review.',409);return json({ok:true,items:(await cms.request('/rest/v1/official_trip_bookings',{query:{select:'*',order:'created_at.desc,id.desc',limit:'500'}})).map(bookingRecord)});
       }catch(e){return responseError(e);}
     },
-    async stripeWebhook(request){
-      if(env.PRODUCTION_CMS_ENABLED!=='true'||!tripBookingsEnabled()||env.PAYMENT_MODE!=='stripe'||!env.STRIPE_SECRET_KEY||!env.STRIPE_WEBHOOK_SECRET)return available();
+    async safepayWebhook(request){
+      if(env.PRODUCTION_CMS_ENABLED!=='true'||!tripBookingsEnabled()||!safepayReady())return available();
       if(request.method!=='POST')return methodNotAllowed(['POST']);
-      try{const signature=request.headers.get('stripe-signature');if(!signature)throw error('Missing Stripe signature.',400);const raw=Buffer.from(await request.arrayBuffer()),stripe=await stripeFor();let event;try{event=stripe.webhooks.constructEvent(raw,signature,env.STRIPE_WEBHOOK_SECRET);}catch{throw error('Invalid Stripe webhook signature.',400);}
-        if(!['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.expired','checkout.session.async_payment_failed'].includes(event.type))return json({received:true,ignored:true});
-        const cms=provider(env,fetcher),eventSession=event.data?.object;if(typeof eventSession?.id!=='string'||!/^cs_[a-zA-Z0-9_]+$/.test(eventSession.id))return json({received:true,ignored:true});
-        const rows=await cms.request('/rest/v1/official_trip_bookings',{query:{select:'*',stripe_session_id:`eq.${eventSession.id}`,limit:'1'}});
+      try{const signature=request.headers.get('x-sfpy-signature');if(!signature)throw error('Missing Safepay signature.',400);const raw=Buffer.from(await request.arrayBuffer());let event;try{const digest=createHmac('sha512',env.SAFEPAY_WEBHOOK_SECRET).update(raw).digest(),rawSignature=signature.trim().replace(/^sha512=/i,'');if(!/^[a-f0-9]{128}$/i.test(rawSignature))throw new Error('malformed signature');const supplied=Buffer.from(rawSignature,'hex');if(!timingSafeEqual(digest,supplied))throw new Error('signature mismatch');event=JSON.parse(raw.toString('utf8'));}catch{throw error('Invalid Safepay webhook signature.',400);}
+        if(!['payment.succeeded','payment.failed'].includes(event.type))return json({received:true,ignored:true});
+        if(event.merchant_api_key!==env.SAFEPAY_API_KEY)throw error('Safepay webhook account does not match this site.',400);
+        const eventData=event.data||{},trackerToken=eventData.tracker?.token||eventData.tracker||eventData.token;if(typeof trackerToken!=='string'||!/^track_[a-zA-Z0-9-]+$/.test(trackerToken))return json({received:true,ignored:true});
+        const cms=provider(env,fetcher),rows=await cms.request('/rest/v1/official_trip_bookings',{query:{select:'*',safepay_tracker_id:`eq.${trackerToken}`,limit:'1'}});
         const booking=rows[0];if(!booking)return json({received:true,ignored:true});
-        // Retrieve current Stripe state so delayed or out-of-order events cannot undo payment.
-        await reconcileCheckout(cms,booking,event.type);
+        // Re-fetch authoritative tracker data so out-of-order webhook events cannot reverse payment.
+        await reconcileCheckout(cms,booking);
         return json({received:true});
       }catch(e){return responseError(e);}
     }

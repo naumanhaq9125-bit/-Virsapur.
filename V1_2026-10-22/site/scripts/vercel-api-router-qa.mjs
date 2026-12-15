@@ -24,7 +24,7 @@ const routes=[
   '/api/export','/api/import','/api/media','/api/media-preview','/api/member/places',
   '/api/member/trip-bookings','/api/member/trips','/api/member/trips/qa-trip','/api/member/trips/qa-trip/submit',
   '/api/member-session','/api/preview','/api/publish','/api/publish-finalize','/api/publish-reconcile','/api/publish-status',
-  '/api/revisions','/api/saved-articles','/api/saved-articles/qa-story','/api/stripe/webhook','/api/trip-bookings',
+  '/api/revisions','/api/saved-articles','/api/saved-articles/qa-story','/api/safepay/webhook','/api/trip-bookings',
 ];
 for(const route of routes)assert.equal(typeof resolveApiHandler(route),'function',`Route is not mapped: ${route}`);
 assert.equal(resolveApiHandler('/api/not-a-route'),null);
