@@ -92,6 +92,6 @@ export async function enforceRateLimit(request, action, limit, windowSeconds) {
   if (!response.ok || payload !== true) throw Object.assign(new Error("Too many requests. Try again later."), { status: 429 });
 }
 export function handleError(error) {
-  console.error("Virsapur CMS request failed", { name: error?.name || "Error", status: error?.status || 500 });
+  console.error("Virsapur CMS request failed", { name: error?.name || "Error", status: error?.status || 500, upstreamStatus: error?.upstreamStatus, code: error?.code, message: String(error?.message || "").slice(0, 240) });
   return json({ ok: false, error: error.message || "Unexpected server error.", errors: error.errors }, error.status || 500);
 }

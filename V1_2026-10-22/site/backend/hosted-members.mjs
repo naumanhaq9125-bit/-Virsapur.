@@ -6,7 +6,7 @@ import { eligibleTourPlace, MAX_ITINERARY_PLACES } from '../src/tour-contract.mj
 import { json, methodNotAllowed, requireSameOrigin, requireMutationProtection, enforceRateLimit, requireMember, requireAdmin } from '../api/_lib/http.js';
 
 const error=(message,status)=>Object.assign(new Error(message),{status});
-const responseError=e=>{const status=e?.status>=400&&e.status<=599?e.status:500;if(status>=500)console.error('Hosted member API request failed',{name:e?.name||'Error',status,upstreamStatus:e?.upstreamStatus,code:e?.code});return json({ok:false,error:status<500||e?.publicMessage===true?e.message:'The account service could not complete this request.'},status);};
+const responseError=e=>{const status=e?.status>=400&&e.status<=599?e.status:500;if(status>=500)console.error('Hosted member API request failed',{name:e?.name||'Error',status,upstreamStatus:e?.upstreamStatus,code:e?.code,message:String(e?.message||'').slice(0,240)});return json({ok:false,error:status<500||e?.publicMessage===true?e.message:'The account service could not complete this request.'},status);};
 const validId=value=>typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9 _.-]{0,159}$/.test(value);
 const emailValid=value=>typeof value==='string'&&value.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
 const bookingRecord=row=>({id:row.id,tripId:row.trip_id,tripSlug:row.trip_slug,tripTitle:row.trip_title,fullName:row.full_name,email:row.email,phone:row.phone,seats:row.seats,status:row.status,paymentStatus:row.payment_status||'not_required',paymentAmount:row.payment_amount,paymentCurrency:row.payment_currency||'PKR',createdAt:row.created_at,paidAt:row.paid_at});
