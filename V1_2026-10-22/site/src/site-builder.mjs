@@ -60,7 +60,7 @@ for (const project of projects) {
   project.seo.description ||= project.summary || "Virsapur project case study";
 }
 const events = visible([...fixtures.events, ...eventsBase]);
-const people = visible(peopleBase);
+const people = visible(peopleBase).sort((a,b)=>(a.sortOrder??999)-(b.sortOrder??999));
 const testimonials = visible(testimonialsBase);
 const preparedHeritage = await prepareHeritageRecords(root, visible(heritagePlacesBase));
 const releaseMedia=JSON.parse(await readFile(join(root,'content/data/release-media-overrides.json'),'utf8').catch(()=>'{}'));
