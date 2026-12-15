@@ -228,6 +228,35 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .homepage-testimonial-setting .button-link{display:inline-flex;align-items:center;margin-top:4px}
 @media(max-width:850px){.testimonial-admin-layout{grid-template-columns:1fr}.testimonial-admin-list .record-list{max-height:260px}}
 @media(max-width:600px){.testimonial-guidance{padding:18px;align-items:flex-start}.testimonial-guidance>span{display:none}.testimonial-list-heading{align-items:stretch;flex-direction:column}.testimonial-list-heading button{width:100%}.testimonial-admin-editor .editor-form{padding:16px}}
+.contact-inbox{padding:22px;overflow:hidden}
+.contact-inbox-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:2px 0 18px;border-bottom:1px solid #eee7dc}
+.contact-inbox-heading h2{margin:3px 0 5px;font:600 1.45rem Georgia,serif}
+.contact-inbox-heading p:last-child{margin:0;color:#6b696d;font-size:.84rem;line-height:1.5}
+.contact-inbox-total{flex:none;padding:9px 12px;border:1px solid var(--line);border-radius:20px;background:#fbf8f2;font-size:.78rem;font-weight:700}
+.contact-inbox-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.contact-inbox-summary span{display:grid;gap:4px;min-height:68px;align-content:center;padding:10px 14px;background:#fbf8f2;border:1px solid #e6ded3;border-radius:7px;color:#625b54;font-size:.76rem}
+.contact-inbox-summary strong{font:600 1.25rem Georgia,serif;color:var(--ink)}
+.contact-inbox-controls{display:grid;grid-template-columns:minmax(240px,1fr) minmax(210px,.55fr);gap:14px;max-width:900px}
+.contact-inbox-search,.contact-inbox-filter{display:grid;gap:7px;max-width:none;margin:0;font-size:.8rem;font-weight:600}
+.contact-inbox-search input,.contact-inbox-filter select{width:100%;min-height:42px;border:1px solid #c9bdad;border-radius:6px;background:#fff;color:var(--ink);padding:9px 11px;font:400 .9rem Inter,Segoe UI,sans-serif}
+.contact-inbox-search input:focus,.contact-inbox-filter select:focus{outline:3px solid rgba(189,135,31,.25);outline-offset:1px;border-color:#9a6817}
+.contact-inbox-help{margin:14px 0 2px;color:#6b696d;font-size:.8rem;line-height:1.5}
+.contact-inbox-results{min-height:1.2em;margin:8px 0;color:#756d64;font-size:.77rem}
+.contact-enquiry-card{margin:0 0 16px;padding:20px;box-shadow:0 3px 12px #3a30240a}
+.contact-enquiry-card[hidden]{display:none!important}
+.contact-enquiry-card header{padding-bottom:12px;border-bottom:1px solid #eee7dc}
+.contact-enquiry-card header>div{min-width:0}
+.contact-enquiry-card h3{overflow-wrap:anywhere}
+.contact-enquiry-status{white-space:nowrap;text-transform:capitalize}
+.contact-enquiry-card>label{max-width:760px}
+.contact-enquiry-card textarea:disabled{background:#f2eee8;color:#8a837b}
+.contact-enquiry-actions{padding-top:4px}
+.contact-enquiry-actions button{min-height:42px}
+.contact-enquiry-feedback{min-height:1.3em}
+.contact-inbox-no-results{padding:22px}
+.contact-inbox-error p{margin:8px 0 14px}
+@media(max-width:760px){.contact-inbox{padding:16px}.contact-inbox-controls{grid-template-columns:1fr}.contact-inbox-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.contact-enquiry-card{padding:16px}.contact-enquiry-actions{display:grid;grid-template-columns:1fr}.contact-enquiry-actions button{width:100%}}
+@media(max-width:480px){.contact-inbox-heading{align-items:flex-start;flex-direction:column}.contact-inbox-summary span{min-height:60px}}
 
 /* Keep every checkbox beside its label and centre bulk selectors in their rows. */
 .workspace input[type="checkbox"]{width:18px;height:18px;min-width:18px;max-width:18px;margin:0;padding:0;flex:0 0 18px;accent-color:var(--red)}
