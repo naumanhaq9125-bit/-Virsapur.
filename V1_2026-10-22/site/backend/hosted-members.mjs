@@ -72,7 +72,8 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
     if(!booking?.safepay_tracker_id)return booking;
     const safepay=await safepayFor(),result=await safepay.reporter.payments.fetch(booking.safepay_tracker_id),data=result?.data||{},tracker=data.tracker||data;
     if(tracker.token!==booking.safepay_tracker_id)throw error('Safepay payment does not match this booking.',502);
-    const outcome=tracker.state==='TRACKER_ENDED'?'paid':['TRACKER_CANCELLED','TRACKER_EXPIRED','TRACKER_REVERSED','TRACKER_VOIDED'].includes(tracker.state)?'expired':'open';
+    const holdExpired=Date.parse(booking.hold_expires_at)<=Date.now();
+    const outcome=tracker.state==='TRACKER_ENDED'?'paid':['TRACKER_CANCELLED','TRACKER_EXPIRED','TRACKER_REVERSED','TRACKER_VOIDED'].includes(tracker.state)||holdExpired?'expired':'open';
     const quote=tracker.purchase_totals?.quote_amount||tracker.purchase_totals?.base_amount||{},amount=Number.isSafeInteger(quote.amount)?quote.amount:null,currency=String(quote.currency||'').toUpperCase(),clientKey=typeof tracker.client==='string'?tracker.client:tracker.client?.api_key,metadataValue=key=>{const value=tracker.metadata?.[key];return typeof value==='string'?value:value?.value;};
     const paymentMatches=clientKey===env.SAFEPAY_API_KEY&&Number(tracker.purchase_totals?.quote_amount?.amount)===booking.payment_amount&&currency===booking.payment_currency&&metadataValue('order_id')===booking.id&&metadataValue('tripId')===booking.trip_id&&metadataValue('userId')===booking.user_id;
     const rows=await cms.rpc('reconcile_official_trip_checkout',{p_booking_id:booking.id,p_tracker_id:tracker.token,p_outcome:outcome,p_payment_matches:paymentMatches,p_payment_intent_id:typeof data.action?.token==='string'?data.action.token:null,p_amount:amount,p_currency:currency});
