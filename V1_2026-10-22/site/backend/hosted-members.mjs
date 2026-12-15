@@ -75,7 +75,10 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
     const holdExpired=Date.parse(booking.hold_expires_at)<=Date.now();
     const outcome=tracker.state==='TRACKER_ENDED'?'paid':['TRACKER_CANCELLED','TRACKER_EXPIRED','TRACKER_REVERSED','TRACKER_VOIDED'].includes(tracker.state)||holdExpired?'expired':'open';
     const quote=tracker.purchase_totals?.quote_amount||tracker.purchase_totals?.base_amount||{},amount=Number.isSafeInteger(quote.amount)?quote.amount:null,currency=String(quote.currency||'').toUpperCase(),clientKey=typeof tracker.client==='string'?tracker.client:tracker.client?.api_key,metadataValue=key=>{const value=tracker.metadata?.[key];return typeof value==='string'?value:value?.value;};
-    const paymentMatches=clientKey===env.SAFEPAY_API_KEY&&Number(tracker.purchase_totals?.quote_amount?.amount)===booking.payment_amount&&currency===booking.payment_currency&&metadataValue('order_id')===booking.id&&metadataValue('tripId')===booking.trip_id&&metadataValue('userId')===booking.user_id;
+    // Safepay's payment-session metadata contract supports order_id. The
+    // stored tracker-to-booking relation already binds this checkout to its
+    // trip and member, so avoid sending unsupported custom metadata keys.
+    const paymentMatches=clientKey===env.SAFEPAY_API_KEY&&Number(tracker.purchase_totals?.quote_amount?.amount)===booking.payment_amount&&currency===booking.payment_currency&&metadataValue('order_id')===booking.id;
     const rows=await cms.rpc('reconcile_official_trip_checkout',{p_booking_id:booking.id,p_tracker_id:tracker.token,p_outcome:outcome,p_payment_matches:paymentMatches,p_payment_intent_id:typeof data.action?.token==='string'?data.action.token:null,p_amount:amount,p_currency:currency});
     return rows?.[0]||booking;
   }
@@ -201,7 +204,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         }
         const booking=bookingRows?.[0];if(!booking)throw error('The reservation was not saved.',503);
         if(pay){
-          try{const safepay=await safepayFor(),origin=String(env.SITE_ORIGIN||new URL(request.url).origin).replace(/\/$/,''),payment=await safepay.payments.session.setup({merchant_api_key:env.SAFEPAY_API_KEY,intent:env.SAFEPAY_INTENT||'CYBERSOURCE',mode:'payment',entry_mode:'raw',currency:currency.toUpperCase(),amount:Math.round(amount*100)*seats,metadata:{order_id:bookingId,bookingId,tripId,userId:auth.user.id}}),tracker=payment?.data?.tracker?.token;
+          try{const safepay=await safepayFor(),origin=String(env.SITE_ORIGIN||new URL(request.url).origin).replace(/\/$/,''),payment=await safepay.payments.session.setup({merchant_api_key:env.SAFEPAY_API_KEY,intent:env.SAFEPAY_INTENT||'CYBERSOURCE',mode:'payment',entry_mode:'raw',currency:currency.toUpperCase(),amount:Math.round(amount*100)*seats,metadata:{order_id:bookingId}}),tracker=payment?.data?.tracker?.token;
             if(typeof tracker!=='string'||!/^track_[a-zA-Z0-9-]+$/.test(tracker))throw error('Safepay did not return a valid payment tracker.',502);
             const passport=await safepay.client.passport.create(),tbt=passport?.data;if(typeof tbt!=='string'||!tbt)throw error('Safepay could not authorize the checkout session.',502);
             const checkoutUrl=safepay.checkout.createCheckoutUrl({env:safepayEnvironment(),tracker,tbt,source:'hosted',order_id:bookingId,redirect_url:`${origin}/profile/bookings/?checkout=success`,cancel_url:`${origin}/trips/${encodeURIComponent(trip.slug||trip.id)}/?checkout=cancelled#reserve`});

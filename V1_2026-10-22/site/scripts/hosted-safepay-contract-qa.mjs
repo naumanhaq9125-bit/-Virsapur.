@@ -5,13 +5,13 @@ import {createHostedMemberHandlers} from '../backend/hosted-members.mjs';
 const webhookSecret='qa_safepay_webhook_secret';
 const env={PRODUCTION_CMS_ENABLED:'true',TRIP_BOOKINGS_ENABLED:'true',PAYMENT_MODE:'safepay',SAFEPAY_ENV:'sandbox',SAFEPAY_API_KEY:'sec_qa',SAFEPAY_SECRET_KEY:'secret_qa',SAFEPAY_WEBHOOK_SECRET:webhookSecret,SUPABASE_URL:'https://supabase.example',SUPABASE_PUBLISHABLE_KEY:'qa-publishable',SUPABASE_SECRET_KEY:'qa-secret'};
 const trip={id:'qa-trip',slug:'qa-trip',title:'QA trip',summary:'A test trip',scheduleType:'heritage-trip',registrationState:'open',start:new Date(Date.now()+86400000).toISOString(),end:new Date(Date.now()+172800000).toISOString(),capacity:10,commerce:{amount:50,currency:'PKR'}};
-let row=null,reconciliations=0,lastTracker=null,lastMetadata=null;
+let row=null,reconciliations=0,lastTracker=null,lastMetadata=null,currentTrackerState='TRACKER_ENDED';
 const fakeSafepay={
-  payments:{session:{setup:async input=>{assert.equal(input.merchant_api_key,env.SAFEPAY_API_KEY);assert.equal(input.amount,5000);assert.equal(input.currency,'PKR');lastTracker='track_'+randomUUID();lastMetadata=input.metadata;return {data:{tracker:{token:lastTracker}}};}}},
+  payments:{session:{setup:async input=>{assert.equal(input.merchant_api_key,env.SAFEPAY_API_KEY);assert.equal(input.amount,5000);assert.equal(input.currency,'PKR');assert.deepEqual(input.metadata,{order_id:input.metadata.order_id});assert.match(input.metadata.order_id,/^VT-[0-9a-f-]{36}$/i);lastTracker='track_'+randomUUID();lastMetadata=input.metadata;return {data:{tracker:{token:lastTracker}}};}}},
   client:{passport:{create:async()=>({data:'qa-passport-token'})}},
   checkout:{createCheckoutUrl:input=>{assert.equal(input.env,'sandbox');assert.equal(input.source,'hosted');return `https://checkout.example/${input.tracker}`;}},
   reporter:{payments:{fetch:async tracker=>{
-    return {data:{token:tracker,client:{api_key:env.SAFEPAY_API_KEY},state:'TRACKER_ENDED',metadata:Object.fromEntries(Object.entries(lastMetadata).map(([key,value])=>[key,{value}])),purchase_totals:{quote_amount:{amount:5000,currency:'PKR'}},action:{token:'req_qa'}}};
+    return {data:{token:tracker,client:{api_key:env.SAFEPAY_API_KEY},state:currentTrackerState,metadata:Object.fromEntries(Object.entries(lastMetadata).map(([key,value])=>[key,{value}])),purchase_totals:{quote_amount:{amount:5000,currency:'PKR'}},action:{token:'req_qa'}}};
   }}}
 };
 const fetcher=async(input,options={})=>{
@@ -25,10 +25,10 @@ const fetcher=async(input,options={})=>{
   }
   if(path==='/rest/v1/official_trip_bookings'){
     if(method==='PATCH'){Object.assign(row,JSON.parse(options.body));return Response.json([]);}
-    return Response.json(row&&url.searchParams.get('safepay_tracker_id')===`eq.${row.safepay_tracker_id}`?[row]:[]);
+    return Response.json(row&&(url.searchParams.get('safepay_tracker_id')===`eq.${row.safepay_tracker_id}`||url.searchParams.get('user_id')==='eq.qa-user')?[row]:[]);
   }
   if(path==='/rest/v1/rpc/reconcile_official_trip_checkout'){
-    const body=JSON.parse(options.body);assert.equal(body.p_tracker_id,row.safepay_tracker_id);assert.equal(body.p_outcome,'paid');assert.equal(body.p_payment_matches,true);assert.equal(body.p_amount,5000);assert.equal(body.p_currency,'PKR');reconciliations++;row.status='confirmed';row.payment_status='paid';row.hold_expires_at=null;return Response.json([row]);
+    const body=JSON.parse(options.body);assert.equal(body.p_tracker_id,row.safepay_tracker_id);assert.equal(body.p_amount,5000);assert.equal(body.p_currency,'PKR');reconciliations++;if(body.p_outcome==='paid'){assert.equal(body.p_payment_matches,true);row.status='confirmed';row.payment_status='paid';}else{assert.equal(body.p_outcome,'expired');row.status='cancelled';row.payment_status='expired';}row.hold_expires_at=null;return Response.json([row]);
   }
   throw new Error(`Unexpected QA request: ${method} ${path}`);
 };
@@ -40,4 +40,7 @@ const event=JSON.stringify({token:`evt_${randomUUID()}`,type:'payment.succeeded'
 const signature=createHmac('sha512',webhookSecret).update(event).digest('hex');
 const invalid=await handlers.safepayWebhook(new Request('https://virsapur.example/api/safepay/webhook',{method:'POST',headers:{'x-sfpy-signature':'0'.repeat(128)},body:event}));assert.equal(invalid.status,400);
 const webhook=await handlers.safepayWebhook(new Request('https://virsapur.example/api/safepay/webhook',{method:'POST',headers:{'x-sfpy-signature':signature},body:event}));assert.equal(webhook.status,200);assert.equal(row.payment_status,'paid');assert.equal(row.status,'confirmed');assert.equal(reconciliations,1);
-console.log(JSON.stringify({ok:true,checks:14,checkout:'created',webhookSignature:'verified',bookingStatus:row.status,syntheticOnly:true},null,2));
+const paidBookingConfirmed=row.status==='confirmed'&&row.payment_status==='paid';
+currentTrackerState='TRACKER_STARTED';row.status='pending_payment';row.payment_status='checkout_pending';row.hold_expires_at=new Date(Date.now()-1000).toISOString();
+const memberBookings=await handlers.memberBookings(new Request('https://virsapur.example/api/member/trip-bookings',{headers:{accept:'application/json'}}));assert.equal(memberBookings.status,200);assert.equal(row.status,'cancelled');assert.equal(row.payment_status,'expired');assert.equal(reconciliations,2);
+console.log(JSON.stringify({ok:true,checks:18,checkout:'created',webhookSignature:'verified',paidBooking:paidBookingConfirmed?'confirmed':'failed',expiredHold:'released after Safepay tracker check',syntheticOnly:true},null,2));
