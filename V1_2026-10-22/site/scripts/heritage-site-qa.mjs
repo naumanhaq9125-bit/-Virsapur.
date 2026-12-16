@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { prepareHeritageRecords } from "../src/heritage-spatial.mjs";
 
-const root = new URL("..", import.meta.url).pathname.replace(/^\/(.:)/, "$1");
+const root = fileURLToPath(new URL("..", import.meta.url));
 const source = JSON.parse(await readFile(join(root, "content", "data", "heritage-places.json"), "utf8"));
 const prepared = await prepareHeritageRecords(root, source);
 const unesco = prepared.records.filter(record => record.designationType === "unesco-world-heritage");

@@ -2,18 +2,19 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const require=createRequire(import.meta.url);
-const { chromium }=require("C:/Users/user123/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright");
-const root=new URL("..",import.meta.url).pathname.replace(/^\/(.:)/,"$1");
+const { chromium }=require("playwright");
+const root=fileURLToPath(new URL("..",import.meta.url));
 const output=join(root,"qa-artifacts","signature-atlas","final");
 const screenshots=join(output,"screenshots");
 const recordings=join(output,"recordings");
 await mkdir(screenshots,{recursive:true});
 await mkdir(recordings,{recursive:true});
 
-const executablePath=process.env.VIRSAPUR_BROWSER_PATH||"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const browser=await chromium.launch({headless:true,executablePath,args:["--disable-gpu"]});
+const executablePath=process.env.VIRSAPUR_BROWSER_PATH;
+const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{}),args:["--disable-gpu"]});
 const report={passName:"Virsapur Signature Interactive Heritage Atlas Pass",startedAt:new Date().toISOString(),screenshots:[],recordings:[],checks:[],consoleErrors:[]};
 const check=(name,passed,detail={})=>report.checks.push({name,passed:Boolean(passed),detail});
 
