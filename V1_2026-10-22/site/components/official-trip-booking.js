@@ -50,7 +50,8 @@ for (const form of document.querySelectorAll('[data-official-trip-booking]')) {
     select.disabled = false;
     requestButton.disabled = false;
     requestButton.textContent='Request to book';
-    if(payButton)payButton.textContent='Pay & book';
+    if(payButton)payButton.textContent='Pay securely with Safepay';
+    requestButton.textContent='Request without payment';
     if(payButton){payButton.hidden=!checkoutEnabled;payButton.disabled=!checkoutEnabled;}
     if(paymentNote)paymentNote.textContent=checkoutEnabled?`${new Intl.NumberFormat('en-PK',{style:'currency',currency,maximumFractionDigits:2}).format(seatPrice)} per seat. Pay securely now, or send a request without paying.`:data.paymentRequired?(data.paymentConfigured===false?'Online payment is not configured yet. You can still send a booking request.':'Add a valid seat price in the trip settings to enable online payment. You can still send a booking request.'):'';
     if(totalNote)totalNote.hidden=!checkoutEnabled;
@@ -62,6 +63,7 @@ for (const form of document.querySelectorAll('[data-official-trip-booking]')) {
   };
 
   try {
+    if(new URLSearchParams(window.location.search).get('checkout')==='cancelled')status.textContent='Checkout was cancelled. No payment was confirmed. You can try again or request seats without paying.';
     let sessionResponse = await fetch('/api/member-session', {headers:{accept:'application/json'}, credentials:'same-origin', cache:'no-store'});
     if (sessionResponse.status === 404) sessionResponse = await fetch('/api/auth/session', {headers:{accept:'application/json'}, credentials:'same-origin', cache:'no-store'});
     if (sessionResponse.status === 401 || sessionResponse.status === 403) {
@@ -87,8 +89,10 @@ for (const form of document.querySelectorAll('[data-official-trip-booking]')) {
     event.preventDefault();
     const bookingAction=event.submitter?.dataset.bookingAction||'request';
     if (!form.reportValidity()) return;
-    status.textContent = 'Sending your request…';
+    status.textContent = bookingAction==='pay'?'Opening secure Safepay checkout…':'Sending your booking request…';
     actionButtons.forEach(button=>button.disabled=true);
+    if(bookingAction==='pay'&&payButton)payButton.textContent='Connecting to Safepay…';
+    if(bookingAction==='request'&&requestButton)requestButton.textContent='Submitting request…';
     try {
       const response = await fetch('/api/trip-bookings', {
         method:'POST',
@@ -110,7 +114,7 @@ for (const form of document.querySelectorAll('[data-official-trip-booking]')) {
     } catch (error) {
       status.textContent = error.message;
       try { await refresh(); }
-      catch { actionButtons.forEach(button=>button.disabled=false); }
+      catch { actionButtons.forEach(button=>button.disabled=false);if(payButton)payButton.textContent='Pay securely with Safepay';if(requestButton)requestButton.textContent='Request without payment'; }
     }
   });
 }
