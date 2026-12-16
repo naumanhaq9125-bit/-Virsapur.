@@ -373,3 +373,29 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .booking-admin-actions small{line-height:1.4}
 @media(max-width:1050px){.booking-admin-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.trip-booking-row{grid-template-columns:repeat(2,minmax(0,1fr))}.booking-admin-actions{grid-column:1/-1}}
 @media(max-width:650px){.booking-admin-controls{grid-template-columns:1fr}.booking-admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.trip-booking-row{grid-template-columns:1fr;padding:16px}.booking-admin-actions{grid-column:auto}.booking-admin-actions button{width:100%}}
+
+/* Shared Virsapur design tokens: keep Studio visually aligned with public pages. */
+:root{
+  --ink:#30333a;
+  --paper:#faf8f4;
+  --muted:#f3efe6;
+  --line:rgba(48,51,58,.12);
+  --red:#8e4c40;
+  --terracotta:#b46d4e;
+  --gold:#c8a25c;
+  --white:#fff;
+  --serif:"EB Garamond",Georgia,serif;
+  --sans:Inter,Arial,sans-serif;
+  --radius-xs:3px;
+  --radius-sm:8px;
+  --radius-md:12px;
+  --shadow:0 12px 36px rgba(48,51,58,.12);
+  font-family:var(--sans);
+  color:var(--ink);
+  background:var(--paper);
+}
+.studio-shell{font-family:var(--sans);color:var(--ink)}
+.studio-shell :is(h1,h2,h3,h4,h5,h6,.studio-brand strong){font-family:var(--serif)}
+.studio-shell :is(button,input,select,textarea,.button-link){font-family:var(--sans)}
+.studio-shell :is(input,select,textarea){border-color:var(--line);border-radius:var(--radius-xs,4px);color:var(--ink)}
+.studio-shell button,.studio-shell .button-link{border-radius:6px}
