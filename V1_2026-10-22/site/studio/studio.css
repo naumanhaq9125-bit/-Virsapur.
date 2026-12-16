@@ -182,6 +182,21 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .workspace>section>.toolbar{margin-bottom:20px;column-gap:16px;row-gap:12px}
 .workspace>section>.toolbar>.primary{margin-right:4px}
 .quick-actions{column-gap:14px;row-gap:12px}
+.nav-group{display:grid;gap:3px;margin:0 0 16px}
+.nav-group-label{padding:5px 12px;color:#bfc0c5;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.sidebar nav{gap:0}
+.sidebar nav button{width:100%;min-width:0}
+.dashboard-actions>div:first-child h2{margin:.25rem 0}
+.dashboard-actions>div:first-child p{margin:.35rem 0;color:#6b696d}
+.quick-action-groups{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px}
+.quick-action-groups h3{margin:0 0 10px;font-size:.85rem}
+.dashboard-backup-tools{margin-top:18px;border-top:1px solid #e5dcd0;padding-top:14px}
+.dashboard-backup-tools summary{cursor:pointer;font-weight:600}
+.dashboard-backup-tools form{display:grid;gap:12px;max-width:520px;margin-top:12px}
+.dashboard-backup-tools form label{display:grid;gap:8px;font-size:.82rem;font-weight:600}
+.testimonial-admin-editor .direct-image-upload-slot{display:block;margin-top:16px}
+.testimonial-admin-editor .direct-image-upload-slot .direct-image-upload{width:100%;margin:0}
+@media(max-width:760px){.quick-action-groups{grid-template-columns:1fr;gap:18px}}
 
 /* Compact category visibility flags and present dashboard logs as readable activity cards. */
 .category-visibility-options{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px 14px;border:1px solid #ded4c6;border-radius:6px;background:#fbf8f2}
