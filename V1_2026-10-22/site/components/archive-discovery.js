@@ -97,11 +97,15 @@ export function initArchiveDiscovery(root) {
   if (!form || !grid || !count || !pagination) return;
   root.dataset.archiveReady='true';
   const options = {lockedCategory:data.lockedCategory || ''};
-  let state, timer;
+  const advancedDetails=form.querySelector('.archive-advanced-filters'),advancedCount=form.querySelector('[data-advanced-filter-count]');
+  let state, timer, firstRender=true;
   const readUrl = () => archiveState(new URLSearchParams(window.location.search),options);
   function render({historyMode='', focus=false} = {}) {
     const districts = archiveDistrictOptions(data.records,state,data.facets.districts,options);
     if (state.district && !districts.some(d=>d.id===state.district)) state.district='';
+    const activeAdvanced=['district','tag','type'].filter(key=>state[key]).length;
+    if(advancedCount)advancedCount.textContent=activeAdvanced?`${activeAdvanced} selected`:'';
+    if(firstRender&&advancedDetails){advancedDetails.open=activeAdvanced>0;firstRender=false;}
     const districtControl = form.elements.namedItem('district');
     districtControl.innerHTML='<option value="">All districts</option>'+districts.map(d=>`<option value="${escapeArchiveHtml(d.id)}">${escapeArchiveHtml(d.label)}</option>`).join('');
     const result=paginateArchive(data.records,state,options);state.page=result.page;

@@ -16,6 +16,10 @@ for(const size of [100,250,500]){
  assert(!JSON.stringify(index).includes('PRIVATE_'),'body/references/internal notes never serialized');
  assert(records.every(r=>r.image===null),'uncleared image must not enter payload');
  assert.equal(filterArchive(records,{category:'cat-1'}).length,Math.ceil(size/2));
+ assert.equal(filterArchive(records,{province:'punjab'}).length,Math.ceil(size/2),'region filter selects all matching stories');
+ assert.equal(filterArchive(records,{district:'punjab-lahore'}).length,Math.ceil(size/2),'district filter selects only that district');
+ assert.equal(filterArchive(records,{tag:'archaeology'}).length,Math.floor(size/2),'theme filter uses exact tags');
+ assert.equal(filterArchive(records,{type:'field-note'}).length,Math.ceil(size/3),'content type filter works independently');
  assert.equal(filterArchive(records,{category:'cat'}).length,0,'category membership is exact');
  assert.equal(filterArchive(records,{tag:'arch'}).length,Math.ceil(size/2),'tag arch must not match archaeology');
  assert.equal(filterArchive(records,{province:'pun'}).length,0,'province membership is exact');
@@ -35,6 +39,10 @@ for(const size of [100,250,500]){
  assert.equal(filterArchive(records,{category:'cat-10'},{lockedCategory:'cat-1'}).length,Math.ceil(size/2));
  const html=api.render('/archives/all');
  assert.equal((html.match(/<article class="editorial-panel /g)||[]).length,12,'only one page of cards rendered');
+ for(const name of ['q','category','province','district','tag','type'])assert.equal((html.match(new RegExp(`name="${name}"`,'g'))||[]).length,1,`${name} filter appears exactly once`);
+ assert.match(html,/<details class="archive-advanced-filters"/,'secondary filters use progressive disclosure');
+ assert.match(html,/<button class="button primary" type="submit">Search Archive<\/button>/,'search has a clear submit action');
+ assert.match(html,/<button class="filter-reset" type="reset">Clear filters<\/button>/,'clear action resets the form');
  assert(!html.includes('PRIVATE_'));
  results.push({size,pages:first.pages,initialCards:first.records.length,indexBytes:Buffer.byteLength(JSON.stringify(index))});
 }
@@ -43,6 +51,7 @@ const mapped=createArchiveDiscovery({stories:fixture(2),categories,regions:{punj
 assert.deepEqual(mapped.facets.provinces.map(p=>p.id),['punjab','sindh'],'actual loadHeritageContext string-value map supported');
 const town=fixture(1)[0];town.district='A town, not a district';assert.equal(createArchiveDiscovery({stories:[town],districts}).index('/archives/all').records[0].districtIds.length,0,'free-text locality is not invented as a district');
 assert.deepEqual(archiveState(new URLSearchParams(archiveQuery(state))),state,'query/page round-trip');
+assert.equal(filterArchive(fixture(100).map(story=>({id:story.id,title:story.title,summary:story.summary,categoryIds:story.categoryIds,provinceIds:[story.province.toLowerCase()],districtIds:[story.province.toLowerCase()+'-'+story.district.toLowerCase()],tags:story.tags,contentType:story.contentType,searchText:[story.title,story.summary].join(' ')})),{category:'cat-1',province:'punjab',district:'punjab-lahore',tag:'arch',type:'field-note',q:'wood research'}).length,fixture(100).filter(story=>story.categoryIds.includes('cat-1')&&story.contentType==='field-note').length,'combined filters intersect consistently');
 assert.equal(filterArchive([{searchText:'Mohenjo-Daro court spaces'}],{q:'mohenjo daro'}).length,1,'Archive search matches words across punctuation');
 assert(!archiveQuery(state,{lockedCategory:'cat-1'}).includes('category='));
 const history=[state,{...state,page:4},{...state,q:'new query',page:1}].map(archiveQuery);
