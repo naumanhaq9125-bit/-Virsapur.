@@ -31,8 +31,10 @@ export function createContactEnquiryHandler({ member = requireMember, admin = re
         if (subject.length < 5) fail('Enter a short subject (at least 5 characters).', 422);
         if (!message.length) fail('Enter a message.', 422);
         const now = new Date().toISOString(), id = `CE-${randomUUID()}`;
-        await provider().request('/rest/v1/contact_enquiries', { method: 'POST', body: { id, member_user_id: user.id, name, email, enquiry_type: enquiryType, subject, message, status: 'new', created_at: now, updated_at: now }, headers: { Prefer: 'return=minimal' } });
-        return json({ ok: true, receipt: { id, createdAt: now } }, 201);
+        const submitted={ id, member_user_id: user.id, name, email, enquiry_type: enquiryType, subject, message, status: 'new', created_at: now, updated_at: now };
+        const saved=await provider().request('/rest/v1/contact_enquiries', { method: 'POST', body: submitted, headers: { Prefer: 'return=representation' } });
+        if(!Array.isArray(saved)||saved.length!==1||saved[0]?.id!==id||saved[0]?.member_user_id!==user.id||saved[0]?.subject!==subject||saved[0]?.message!==message)fail('The database did not confirm your enquiry. Please try sending it again.',503);
+        return json({ ok: true, receipt: { id: saved[0].id, createdAt: saved[0].created_at } }, 201);
       }
       if (!['GET', 'PATCH'].includes(request.method)) return methodNotAllowed(['GET','POST','PATCH']);
       const session = await admin(request, ['owner','editor']);
@@ -57,7 +59,8 @@ export function createContactEnquiryHandler({ member = requireMember, admin = re
       if (status === 'replied' && !reply && !(previous[0].status === 'replied' && !previous[0].member_user_id)) fail('Write a reply before marking this enquiry as replied.', 422);
       const changed = previous[0].reply !== reply;
       const rows = await cms.request('/rest/v1/contact_enquiries', { method: 'PATCH', query: { id: `eq.${id}` }, body: { status, reply, internal_notes: internalNotes, replied_at: reply ? changed ? new Date().toISOString() : previous[0].replied_at : null, replied_by: reply ? changed ? session.user.id : previous[0].replied_by : null, updated_at: new Date().toISOString(), updated_by: session.user.id }, headers: { Prefer: 'return=representation' } });
-      if (!rows.length) fail('Enquiry not found.', 404);
+      if (!rows.length) fail('Enquiry not found, or the database did not confirm the update.', 404);
+      if(rows.length!==1||rows[0].status!==status||rows[0].reply!==reply||rows[0].internal_notes!==internalNotes)fail('The database did not confirm your update. Reload the enquiry and try again.',503);
       return json({ ok: true, item: adminItem(rows[0]) });
     } catch (error) {
       if (error?.code === 'PGRST205' || error?.code === 'PGRST204' || error?.code === '42703') {

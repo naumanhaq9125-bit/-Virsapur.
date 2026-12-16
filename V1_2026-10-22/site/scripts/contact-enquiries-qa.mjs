@@ -13,7 +13,7 @@ const rows=[];
 const calls=[];
 const provider=()=>({request:async(path,options)=>{
   calls.push({path,options});
-  if(options.method==='POST'){rows.push({...options.body,reply:'',replied_at:null,replied_by:null,internal_notes:''});return null;}
+  if(options.method==='POST'){const row={...options.body,reply:'',replied_at:null,replied_by:null,internal_notes:''};rows.push(row);return [{...row}];}
   if(options.method==='PATCH'){const row=rows.find(item=>item.id===options.query.id.slice(3));if(!row)return [];Object.assign(row,options.body);return [{...row}];}
   let found=rows.filter(item=>!options.query.member_user_id||item.member_user_id===options.query.member_user_id.slice(3));
   if(options.query.id)found=found.filter(item=>item.id===options.query.id.slice(3));

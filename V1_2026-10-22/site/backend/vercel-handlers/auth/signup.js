@@ -18,7 +18,8 @@ export default { async fetch(request) {
     if(!user?.id)throw Object.assign(new Error('Signup did not return an account.'),{status:502});
     if(Array.isArray(user.identities)&&user.identities.length===0)return json({ok:true,requiresEmailConfirmation:true},202);
     const cms=createSupabaseProvider({config:cmsConfig()});
-    await cms.request('/rest/v1/member_profiles',{method:'POST',query:{on_conflict:'user_id'},body:{user_id:user.id,full_name:fullName,updated_at:new Date().toISOString()},headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+    const profile=await cms.request('/rest/v1/member_profiles',{method:'POST',query:{on_conflict:'user_id'},body:{user_id:user.id,full_name:fullName,updated_at:new Date().toISOString()},headers:{Prefer:'resolution=merge-duplicates,return=representation'}});
+    if(!Array.isArray(profile)||profile.length!==1||profile[0]?.user_id!==user.id||profile[0]?.full_name!==fullName)throw Object.assign(new Error('The database did not confirm your account profile. Please try signing up again.'),{status:503});
     const safeUser={id:user.id,fullName,email:user.email||email,createdAt:user.created_at};
     if(result.access_token&&result.refresh_token)return responseWithCookies({ok:true,user:safeUser},201,sessionCookies(result));
     return json({ok:true,user:safeUser,requiresEmailConfirmation:true},202);

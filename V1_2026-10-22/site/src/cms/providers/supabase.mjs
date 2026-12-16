@@ -121,7 +121,8 @@ export function createSupabaseProvider(options = {}) {
         if (errors.length) throw Object.assign(new Error(errors.join("\n")), { status: 422, errors });
         const current = await rest("cms_singletons", { query: { select: "key,data,status,published_data", key: `eq.${name}` } });
         if (current[0]) await rest("cms_revisions", { method: "POST", body: { collection: "singletons", record_id: name, data: current[0].data, status: current[0].status, actor_id: actorId, reason: "save" }, headers: { Prefer: "return=minimal" } });
-        await rest("cms_singletons", { method: "POST", query: { on_conflict: "key" }, body: { key: name, data: value, status: current[0]?.status || "draft", updated_at: new Date().toISOString(), updated_by: actorId }, headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
+        const saved=await rest("cms_singletons", { method: "POST", query: { on_conflict: "key" }, body: { key: name, data: value, status: current[0]?.status || "draft", updated_at: new Date().toISOString(), updated_by: actorId }, headers: { Prefer: "resolution=merge-duplicates,return=representation" } });
+        if(!Array.isArray(saved)||saved.length!==1||saved[0]?.key!==name||!isDeepStrictEqual(saved[0]?.data,JSON.parse(JSON.stringify(value))))throw new Error("The database did not confirm the saved settings. Reload the editor before publishing.");
       }
       try { await audit("content.saved", actorId, { name }); }
       catch (error) { console.error("Content was saved but its audit entry failed.", { name, message: error.message }); }
@@ -137,7 +138,8 @@ export function createSupabaseProvider(options = {}) {
       if (current.status !== "archived" || current.data.status !== "archived") {
         const data = { ...current.data, status: "archived", registrationState: "cancelled", updatedAt: new Date().toISOString() };
         await rest("cms_revisions", { method: "POST", body: { collection: "events", record_id: id, data: current.data, status: current.status, actor_id: actorId, reason: "delete" }, headers: { Prefer: "return=minimal" } });
-        await rest("cms_records", { method: "PATCH", query: { collection: "eq.events", id: `eq.${id}` }, body: { data, status: "archived", updated_at: data.updatedAt, updated_by: actorId }, headers: { Prefer: "return=minimal" } });
+        const archived=await rest("cms_records", { method: "PATCH", query: { collection: "eq.events", id: `eq.${id}` }, body: { data, status: "archived", updated_at: data.updatedAt, updated_by: actorId }, headers: { Prefer: "return=representation" } });
+        if(!Array.isArray(archived)||archived.length!==1||archived[0]?.id!==id||archived[0]?.status!=="archived"||archived[0]?.data?.status!=="archived"||archived[0]?.data?.registrationState!=="cancelled")throw new Error("The database did not confirm the trip archive. Reload Admin before continuing.");
         await audit("trip.deleted", actorId, { id, liveRemovalRequired: live.length > 0 });
       }
       return { liveRemovalRequired: live.length > 0 };
@@ -171,7 +173,8 @@ export function createSupabaseProvider(options = {}) {
       await rest("cms_revisions", { method: "POST", body: { collection: current.collection, record_id: current.id, data: current.data, status: current.status, actor_id: actorId, reason: "pre-restore" }, headers: { Prefer: "return=minimal" } });
       const restoredStatus = current.status === "published" ? "published" : (revision.status === "archived" ? "draft" : revision.status);
       const data = { ...revision.data, status: restoredStatus };
-      await rest("cms_records", { method: "PATCH", query: { collection: `eq.${current.collection}`, id: `eq.${current.id}` }, body: { data, status: restoredStatus, slug: data.slug || null, updated_at: new Date().toISOString(), updated_by: actorId }, headers: { Prefer: "return=minimal" } });
+      const restored=await rest("cms_records", { method: "PATCH", query: { collection: `eq.${current.collection}`, id: `eq.${current.id}` }, body: { data, status: restoredStatus, slug: data.slug || null, updated_at: new Date().toISOString(), updated_by: actorId }, headers: { Prefer: "return=representation" } });
+      if(!Array.isArray(restored)||restored.length!==1||restored[0]?.id!==current.id||restored[0]?.status!==restoredStatus||!isDeepStrictEqual(restored[0]?.data,JSON.parse(JSON.stringify(data))))throw new Error("The database did not confirm the restored content. Reload Admin and check the current revision.");
       await audit("revision.restored", actorId, { revisionId, collection: current.collection, id: current.id });
       return { ok: true, record: data };
     },

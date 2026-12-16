@@ -23,7 +23,8 @@ export default { async fetch(request) {
     if(fullName.length<2||fullName.length>80||!isValidPersonName(fullName))return json({ok:false,error:'Enter a valid name (2–80 characters).'},422);
     await updateMemberAuth(token,fullName);
     const cms=provider(),now=new Date().toISOString();
-    await cms.request('/rest/v1/member_profiles',{method:'POST',query:{on_conflict:'user_id'},body:{user_id:user.id,full_name:fullName,updated_at:now},headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+    const profile=await cms.request('/rest/v1/member_profiles',{method:'POST',query:{on_conflict:'user_id'},body:{user_id:user.id,full_name:fullName,updated_at:now},headers:{Prefer:'resolution=merge-duplicates,return=representation'}});
+    if(!Array.isArray(profile)||profile.length!==1||profile[0]?.user_id!==user.id||profile[0]?.full_name!==fullName)throw Object.assign(new Error('The database did not confirm your profile update. Reload your profile and try again.'),{status:503});
     return json({ok:true,user:{id:user.id,fullName,email:user.email}});
   } catch(e) { return handleError(e); }
 } };

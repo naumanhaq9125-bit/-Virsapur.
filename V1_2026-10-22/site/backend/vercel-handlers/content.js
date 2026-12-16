@@ -16,6 +16,11 @@ export async function readSavedCollection(provider,name) {
   }
   throw new Error("The saved collection is too large to verify. Reload Admin before publishing.");
 }
+export async function readSavedSingleton(provider,name) {
+  const rows=await provider.request("/rest/v1/cms_singletons",{query:{select:"key,data",key:`eq.${name}`,limit:"1"}});
+  if(!Array.isArray(rows)||rows.length!==1||rows[0]?.key!==name)throw new Error("The database did not confirm the saved settings. Reload the editor before publishing.");
+  return rows[0].data;
+}
 export default { async fetch(request) {
   const unavailable = productionCmsUnavailable(); if (unavailable) return unavailable;
   try {
@@ -29,17 +34,16 @@ export default { async fetch(request) {
       if (["site", "homepage", "navigation", "seo"].includes(name) && session.profile.role !== "owner") return json({ ok: false, error: "Only an owner can change global site, homepage, navigation, or SEO settings." }, 403);
       await provider.save(name, value, session.user.id);
       let storedValue=value;
-      if (["projects", "archiveCategories", "collaborators", "stories", "testimonials", "people"].includes(name)) {
+      if(Array.isArray(value)){
         const rows=await readSavedCollection(provider,name);
         if(!Array.isArray(rows)||rows.length!==value.length)throw new Error("The database did not confirm the saved collection. Reload Admin before publishing.");
         const byId=new Map(rows.map(row=>[row.id,row.data]));
         for(const submitted of value){
           const stored=byId.get(submitted.id);
-          const coverMatches=name==="collaborators"?stored?.logo===submitted.logo&&stored?.logoMediaId===submitted.logoMediaId:["testimonials","people"].includes(name)?stored?.image?.mediaId===submitted.image?.mediaId&&stored?.image?.src===submitted.image?.src:stored?.featuredImage?.mediaId===submitted.featuredImage?.mediaId&&stored?.featuredImage?.src===submitted.featuredImage?.src;
-          if(!stored||!coverMatches||!isDeepStrictEqual(stored,submitted))throw new Error(`The ${name} record was not retained in the database. Retry Save before publishing.`);
+          if(!stored||!isDeepStrictEqual(stored,submitted))throw new Error(`The ${name} record was not retained in the database. Retry Save before publishing.`);
         }
         storedValue=rows.map(row=>row.data);
-      }
+      }else{storedValue=await readSavedSingleton(provider,name);if(!isDeepStrictEqual(storedValue,JSON.parse(JSON.stringify(value))))throw new Error(`The ${name} settings were not retained in the database. Retry Save before publishing.`);}
       return json({ ok: true, value:storedValue, message: `${name} draft saved. Public content is unchanged until Publish completes.` });
     }
     return json({ ok: false, error: "Method not allowed." }, 405);

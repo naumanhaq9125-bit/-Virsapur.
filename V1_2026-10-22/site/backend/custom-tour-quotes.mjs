@@ -47,8 +47,9 @@ export function createHostedQuoteHandlers({env=process.env,fetch=globalThis.fetc
         const checked=validateQuoteInput(input,places.filter(row=>row.data&&!row.data.demo).map(row=>({...row.data,status:'published'})));
         if(checked.errors.length)throw failure(checked.errors.join(' '),422);
         const id='VQ-'+randomUUID(),now=new Date().toISOString();
-        await cms.request('/rest/v1/custom_tour_quote_requests',{method:'POST',headers:{Prefer:'return=minimal'},body:{id,request_data:checked.value,origin:tourOrigin(site[0]?.data||{}),status:'new',internal_notes:'',quoted_amount:null,quote_currency:'PKR',created_at:now,updated_at:now}});
-        return json({ok:true,receipt:{id,createdAt:now,environment:'hosted'}},201);
+        const saved=await cms.request('/rest/v1/custom_tour_quote_requests',{method:'POST',headers:{Prefer:'return=representation'},body:{id,request_data:checked.value,origin:tourOrigin(site[0]?.data||{}),status:'new',internal_notes:'',quoted_amount:null,quote_currency:'PKR',created_at:now,updated_at:now}});
+        if(!Array.isArray(saved)||saved.length!==1||saved[0]?.id!==id||saved[0]?.status!=='new'||!saved[0]?.request_data)throw failure('The database did not confirm your tour request. Please try sending it again.',503);
+        return json({ok:true,receipt:{id:saved[0].id,createdAt:saved[0].created_at,environment:'hosted'}},201);
       }catch(error){return safeError(error);}
     },
     async adminRequest(request) {

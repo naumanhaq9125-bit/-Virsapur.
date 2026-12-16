@@ -11,6 +11,7 @@ const provider = createSupabaseProvider({
     if (method === "GET" && path.endsWith("/official_trip_bookings")) return Response.json(bookings);
     if (method === "GET" && path.endsWith("/cms_live_snapshots")) return Response.json(live);
     writes.push({ path, method, body: JSON.parse(options.body) });
+    if(method==="PATCH"&&path.endsWith("/cms_records")){Object.assign(trip,JSON.parse(options.body).data);return Response.json([{id:trip.id,status:trip.status,data:{...trip}}]);}
     return Response.json([]);
   }
 });

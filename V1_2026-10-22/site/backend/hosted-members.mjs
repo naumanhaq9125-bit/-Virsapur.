@@ -1,4 +1,5 @@
 import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { cmsConfig } from '../src/cms/config.mjs';
 import { createSupabaseProvider } from '../src/cms/providers/supabase.mjs';
 import { isValidDateOnly, isValidPersonName } from '../src/input-validation.mjs';
@@ -133,14 +134,16 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         const allowedPlaces=new Set((await cms.request('/rest/v1/cms_live_snapshots',{query:{select:'record_id,data',content_kind:'eq.record',collection:'eq.heritagePlaces',limit:'2000'}})).filter(row=>row.data?.recordType==='place'&&!row.data?.demo).map(row=>row.record_id));
         const cleaned=incoming.map(item=>cleanTrip(item,existing.get(item?.id),allowedPlaces));if(cleaned.some(item=>!item))throw error('A trip has missing or invalid details. Review the trip fields and destinations.',422);
         const rows=cleaned.map(trip=>({user_id:auth.user.id,trip_id:trip.id,trip_data:trip,created_at:trip.createdAt,updated_at:trip.updatedAt}));
-        if(rows.length)await cms.request('/rest/v1/member_trips',{method:'POST',query:{on_conflict:'user_id,trip_id'},body:rows,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
-        return json({ok:true,items:cleaned});
+        const saved=rows.length?await cms.request('/rest/v1/member_trips',{method:'POST',query:{on_conflict:'user_id,trip_id'},body:rows,headers:{Prefer:'resolution=merge-duplicates,return=representation'}}):[];
+        const savedById=new Map(saved.map(row=>[row.trip_id,row.trip_data]));
+        if(saved.length!==rows.length||rows.some(row=>!isDeepStrictEqual(savedById.get(row.trip_id),row.trip_data)))throw error('The database did not confirm your saved trip. Reload your trips and try again.',503);
+        return json({ok:true,items:rows.map(row=>savedById.get(row.trip_id))});
       }catch(e){return responseError(e);}
     },
     async tripItem(request){
       if(env.PRODUCTION_CMS_ENABLED!=='true')return available();
       if(request.method!=='DELETE')return methodNotAllowed(['DELETE']);
-      try{const auth=await member(request);requireSameOrigin(request);const id=decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)||'');if(!validId(id))throw error('Choose a valid trip.',422);const cms=provider(env,fetcher);await cms.request('/rest/v1/member_trips',{method:'DELETE',query:{user_id:`eq.${auth.user.id}`,trip_id:`eq.${id}`}});return json({ok:true});}catch(e){return responseError(e);}
+      try{const auth=await member(request);requireSameOrigin(request);const id=decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)||'');if(!validId(id))throw error('Choose a valid trip.',422);const cms=provider(env,fetcher);await cms.request('/rest/v1/member_trips',{method:'DELETE',query:{user_id:`eq.${auth.user.id}`,trip_id:`eq.${id}`}});const remaining=await cms.request('/rest/v1/member_trips',{query:{select:'trip_id',user_id:`eq.${auth.user.id}`,trip_id:`eq.${id}`,limit:'1'}});if(remaining.length)throw error('The database did not confirm that this trip was removed. Refresh and try again.',503);return json({ok:true});}catch(e){return responseError(e);}
     },
     async submitTrip(request){
       if(env.PRODUCTION_CMS_ENABLED!=='true')return available();
@@ -165,8 +168,9 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         if(existing&&!['new','reviewing','declined'].includes(existing.status))return json({ok:true,updated:false,request:{id:existing.id,status:existing.status,createdAt:existing.created_at,updatedAt:existing.updated_at}});
         const requestData={requestedDate:trip.startDate,groupSize,durationPreference:`${days} day${days===1?'':'s'}`,heritagePlaceIds:destinations.map(stop=>stop.id),customerName:fullName,email,phone:'Not provided',transportPreference:trip.transportation,specialRequirements:`Trip type: ${trip.tripType}. Travel pace: ${trip.travelPace}. Estimated budget: ${trip.budget==null?'Not set':`PKR ${trip.budget}`}.`,notes:'Submitted from the member dashboard for admin review.'};
         const row={id:existing?.id||`VQ-${randomUUID()}`,request_type:'member_custom_trip',member_user_id:auth.user.id,member_trip_id:trip.id,custom_trip:customTrip,request_data:requestData,origin:'Lahore',status:existing?.status==='declined'?'new':existing?.status||'new',internal_notes:existing?.internal_notes||'',quoted_amount:existing?.quoted_amount??null,quote_currency:existing?.quote_currency||'PKR',created_at:existing?.created_at||now,updated_at:now,updated_by:null};
-        if(existing)await cms.request('/rest/v1/custom_tour_quote_requests',{method:'PATCH',query:{id:`eq.${existing.id}`},body:row,headers:{Prefer:'return=minimal'}});else await cms.request('/rest/v1/custom_tour_quote_requests',{method:'POST',body:row,headers:{Prefer:'return=minimal'}});
-        return json({ok:true,updated:!existing||existing.status==='declined',request:{id:row.id,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at}},existing?200:201);
+        const saved=await cms.request('/rest/v1/custom_tour_quote_requests',{method:existing?'PATCH':'POST',...(existing?{query:{id:`eq.${existing.id}`}}:{}),body:row,headers:{Prefer:'return=representation'}});
+        if(!Array.isArray(saved)||saved.length!==1||saved[0]?.id!==row.id||saved[0]?.member_user_id!==auth.user.id||saved[0]?.member_trip_id!==trip.id||saved[0]?.status!==row.status||!isDeepStrictEqual(saved[0]?.custom_trip,row.custom_trip))throw error('The database did not confirm your tour request. Reload your trips and try again.',503);
+        return json({ok:true,updated:!existing||existing.status==='declined',request:{id:saved[0].id,status:saved[0].status,createdAt:saved[0].created_at,updatedAt:saved[0].updated_at}},existing?200:201);
       }catch(e){return responseError(e);}
     },
     async savedArticles(request){
@@ -174,12 +178,12 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
       if(!['GET','POST'].includes(request.method))return methodNotAllowed(['GET','POST']);
       try{const auth=await member(request),cms=provider(env,fetcher);if(request.method==='GET'){const rows=await cms.request('/rest/v1/saved_articles',{query:{select:'article_id,saved_at',user_id:`eq.${auth.user.id}`,order:'saved_at.desc,article_id.asc',limit:'2000'}});return json({ok:true,items:rows.map(row=>({articleId:row.article_id,savedAt:row.saved_at}))});}
         requireSameOrigin(request);const input=await readJson(request,2048),id=input?.articleId;if(!validId(id))throw error('Choose a valid article.',422);const rows=await cms.request('/rest/v1/cms_live_snapshots',{query:{select:'record_id,data',content_kind:'eq.record',collection:'eq.stories',record_id:`eq.${id}`,limit:'1'}});if(!rows[0]?.data||rows[0].data?.demo)throw error('This article is no longer available to save.',404);
-        await cms.request('/rest/v1/saved_articles',{method:'POST',query:{on_conflict:'user_id,article_id'},body:{user_id:auth.user.id,article_id:id},headers:{Prefer:'resolution=ignore-duplicates,return=minimal'}});return json({ok:true,articleId:id},201);
+        await cms.request('/rest/v1/saved_articles',{method:'POST',query:{on_conflict:'user_id,article_id'},body:{user_id:auth.user.id,article_id:id},headers:{Prefer:'resolution=ignore-duplicates,return=minimal'}});const saved=await cms.request('/rest/v1/saved_articles',{query:{select:'user_id,article_id',user_id:`eq.${auth.user.id}`,article_id:`eq.${id}`,limit:'1'}});if(!saved.length||saved[0].user_id!==auth.user.id||saved[0].article_id!==id)throw error('The database did not confirm this saved article. Refresh and try again.',503);return json({ok:true,articleId:id},201);
       }catch(e){return responseError(e);}
     },
     async savedArticle(request){
       if(env.PRODUCTION_CMS_ENABLED!=='true')return available();if(request.method!=='DELETE')return methodNotAllowed(['DELETE']);
-      try{const auth=await member(request);requireSameOrigin(request);const id=decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)||'');if(!validId(id))throw error('Choose a valid article.',422);await provider(env,fetcher).request('/rest/v1/saved_articles',{method:'DELETE',query:{user_id:`eq.${auth.user.id}`,article_id:`eq.${id}`}});return json({ok:true,articleId:id});}catch(e){return responseError(e);}
+      try{const auth=await member(request);requireSameOrigin(request);const id=decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)||'');if(!validId(id))throw error('Choose a valid article.',422);const cms=provider(env,fetcher);await cms.request('/rest/v1/saved_articles',{method:'DELETE',query:{user_id:`eq.${auth.user.id}`,article_id:`eq.${id}`}});const remaining=await cms.request('/rest/v1/saved_articles',{query:{select:'article_id',user_id:`eq.${auth.user.id}`,article_id:`eq.${id}`,limit:'1'}});if(remaining.length)throw error('The database did not confirm that this article was removed. Refresh and try again.',503);return json({ok:true,articleId:id});}catch(e){return responseError(e);}
     },
     async tripBooking(request){
       if(!tripBookingsEnabled())return available();if(!['GET','POST'].includes(request.method))return methodNotAllowed(['GET','POST']);
@@ -190,7 +194,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         }
         const auth=await member(request);await rateLimit(request,'trip-bookings-create',8,3600);const input=await readJson(request,4096);if(!input||Object.keys(input).some(key=>!['tripId','fullName','email','phone','seats','bookingAction'].includes(key)))throw error('Only reservation details can be submitted.',422);
         if(input.bookingAction!==undefined&&!['request','pay'].includes(input.bookingAction))throw error('Choose Request to book or Pay & book.',422);
-        const tripId=String(input.tripId||''),profile=await profileFor(cms,auth.user),fullName=String(profile?.full_name||auth.user.user_metadata?.full_name||'').trim(),email=String(auth.user.email||'').trim().toLowerCase(),phone=typeof input.phone==='string'?input.phone.trim():'',seats=input.seats;
+        const tripId=String(input.tripId||''),profile=await profileFor(cms,auth.user),fullName=String(input.fullName||profile?.full_name||auth.user.user_metadata?.full_name||'').trim(),email=String(auth.user.email||'').trim().toLowerCase(),phone=typeof input.phone==='string'?input.phone.trim():'',seats=input.seats;
         if(!validId(tripId)||fullName.length<2||fullName.length>80||!isValidPersonName(fullName)||!emailValid(email)||phone.length>40||!/^[+()\d\s.-]*$/.test(phone)||!Number.isInteger(seats)||seats<1||seats>10)throw error('Check your account name, phone number and number of seats.',422);
         const trip=await liveTrip(cms,tripId);if(trip.registrationState!=='open'||Date.parse(trip.end)<Date.now())throw error('Reservations are closed for this trip.',409);await reconcileDueHolds(cms,tripId);
         const pay=input.bookingAction==='pay';if(pay&&!safepayReady())throw error('Online payment is not configured. Choose Request to book instead.',409);
@@ -208,7 +212,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
             if(typeof tracker!=='string'||!/^track_[a-zA-Z0-9-]+$/.test(tracker))throw error('Safepay did not return a valid payment tracker.',502);
             const passport=await safepay.client.passport.create(),tbt=passport?.data;if(typeof tbt!=='string'||!tbt)throw error('Safepay could not authorize the checkout session.',502);
             const checkoutUrl=safepay.checkout.createCheckoutUrl({env:safepayEnvironment(),tracker,tbt,source:'hosted',order_id:bookingId,redirect_url:`${origin}/profile/bookings/?checkout=success`,cancel_url:`${origin}/trips/${encodeURIComponent(trip.slug||trip.id)}/?checkout=cancelled#reserve`});
-            await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${bookingId}`,status:'eq.pending_payment'},body:{safepay_tracker_id:tracker,hold_expires_at:new Date(Date.now()+60*60*1000).toISOString(),payment_amount:Math.round(amount*100)*seats,payment_currency:currency.toUpperCase()},headers:{Prefer:'return=minimal'}});return json({ok:true,checkoutUrl,booking:{id:booking.id,tripId:booking.trip_id,tripTitle:booking.trip_title,seats:booking.seats,status:booking.status,paymentStatus:'checkout_pending'}},201);
+            const holdExpiresAt=new Date(Date.now()+60*60*1000).toISOString(),paymentAmount=Math.round(amount*100)*seats,paymentCurrency=currency.toUpperCase();const stored=await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${bookingId}`,status:'eq.pending_payment'},body:{safepay_tracker_id:tracker,hold_expires_at:holdExpiresAt,payment_amount:paymentAmount,payment_currency:paymentCurrency},headers:{Prefer:'return=representation'}});if(!Array.isArray(stored)||stored.length!==1||stored[0]?.safepay_tracker_id!==tracker||stored[0]?.payment_amount!==paymentAmount||stored[0]?.payment_currency!==paymentCurrency||!stored[0]?.hold_expires_at)throw error('The database did not confirm the Safepay seat hold. Please try again.',503);return json({ok:true,checkoutUrl,booking:{id:booking.id,tripId:booking.trip_id,tripTitle:booking.trip_title,seats:booking.seats,status:booking.status,paymentStatus:'checkout_pending'}},201);
           }catch(e){await cms.request('/rest/v1/official_trip_bookings',{method:'PATCH',query:{id:`eq.${bookingId}`,status:'eq.pending_payment'},body:{status:'cancelled',payment_status:'failed'},headers:{Prefer:'return=minimal'}}).catch(()=>{});throw e;}
         }
         return json({ok:true,booking:{id:booking.id,tripId:booking.trip_id,tripTitle:booking.trip_title,fullName:booking.full_name,email:booking.email,phone:booking.phone,seats:booking.seats,status:booking.status,paymentStatus:booking.payment_status,createdAt:booking.created_at}},201);

@@ -38,8 +38,10 @@ const fetcher=async(input,options={})=>{
     else {state.places=state.places.filter(row=>row.user_id!==userId||row.place_id!==id||row.list_type!==kind);value=[];}
   }else if(path==='/rest/v1/member_trips'){
     const id=url.searchParams.get('trip_id')?.replace(/^eq\./,'');
-    if(method==='GET')value=state.trips.filter(row=>!id||row.trip_id===id);
-    else if(method==='POST'){for(const row of body||[]){const at=state.trips.findIndex(item=>item.trip_id===row.trip_id);if(at<0)state.trips.push(row);else state.trips[at]=row;}value=[];}
+    const included=url.searchParams.get('trip_id')?.match(/^in\.\((.*)\)$/)?.[1].split(',');
+    const userId=url.searchParams.get('user_id')?.replace(/^eq\./,'');
+    if(method==='GET')value=state.trips.filter(row=>(!id||row.trip_id===id)&&(!included||included.includes(row.trip_id))&&(!userId||row.user_id===userId));
+    else if(method==='POST'){for(const row of body||[]){const at=state.trips.findIndex(item=>item.trip_id===row.trip_id);if(at<0)state.trips.push(row);else state.trips[at]=row;}value=body||[];}
     else {state.trips=state.trips.filter(row=>row.trip_id!==id);value=[];}
   }else if(path==='/rest/v1/saved_articles'){
     const id=url.searchParams.get('article_id')?.replace(/^eq\./,'');
@@ -49,7 +51,8 @@ const fetcher=async(input,options={})=>{
   }else if(path==='/rest/v1/member_profiles')value=[];
   else if(path==='/rest/v1/custom_tour_quote_requests'){
     if(method==='GET')value=state.quotes;
-    else if(method==='POST'){state.quotes.push(body);value=[];}
+    else if(method==='POST'){state.quotes.push(body);value=[body];}
+    else if(method==='PATCH'){const id=url.searchParams.get('id')?.replace(/^eq\./,'');const row=state.quotes.find(item=>item.id===id);if(row)Object.assign(row,body);value=row?[row]:[];}
   }else if(path==='/rest/v1/rpc/official_trip_seats_used')value=0;
   else if(path==='/rest/v1/rpc/create_official_trip_booking'){
     if(state.bookingRpcError)return new Response(JSON.stringify(state.bookingRpcError),{status:404,headers:{'content-type':'application/json'}});

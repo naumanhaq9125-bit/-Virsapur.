@@ -5,7 +5,7 @@ import {createSupabaseProvider} from '../src/cms/providers/supabase.mjs';
 import {cmsConfig} from '../src/cms/config.mjs';
 import {CONTENT_COLLECTIONS,createContentExport,createWorkingSeedSql} from '../backend/content-contract.mjs';
 import {createHostedQuoteHandlers,readQuoteJson} from '../backend/custom-tour-quotes.mjs';
-import {readSavedCollection} from '../backend/vercel-handlers/content.js';
+import {readSavedCollection,readSavedSingleton} from '../backend/vercel-handlers/content.js';
 
 const tests=[];
 async function test(name,fn){await fn();tests.push(name);}
@@ -51,6 +51,25 @@ await test('save paginates existing records, writes only changed rows in bounded
 await test('media save requires database confirmation',async()=>{
   const noConfirmation=createSupabaseProvider({config:cmsConfig(env),fetch:async(address,options={})=>options.method==='POST'&&new URL(address).pathname.endsWith('/cms_records')?json([]):fakeFetch(address,options)});
   await assert.rejects(()=>noConfirmation.save('media',[{id:'media-new',status:'draft',src:'assets/example.webp',alt:'Example'}],'actor'),/did not confirm/);
+});
+await test('homepage and site settings require exact database confirmation',async()=>{
+  for(const name of ['site','homepage']){
+    let saved;
+    const persistedProvider=createSupabaseProvider({config:cmsConfig(env),fetch:async(address,options={})=>{
+      const url=new URL(address),table=url.pathname.split('/').at(-1);
+      if(table==='cms_revisions')return new Response(null,{status:204});
+      if(table==='cms_singletons'&&options.method==='POST'){const body=JSON.parse(options.body);saved={key:body.key,data:body.data,status:body.status};return json([saved]);}
+      if(table==='cms_singletons')return json(saved&&url.searchParams.get('key')===`eq.${saved.key}`?[saved]:[]);
+      return new Response(null,{status:204});
+    }});
+    const value=structuredClone(name==='homepage'?content.homepage:content.site);
+    if(name==='homepage')Object.assign(value,{seo:{title:'QA homepage',description:'Homepage persistence check'},modules:[]});
+    else Object.assign(value,{name:'QA Virsapur',navigation:[{id:'home',route:'/'}]});
+    await persistedProvider.save(name,value,'actor');
+    assert.deepEqual(await readSavedSingleton(persistedProvider,name),value);
+  }
+  const missing=await assert.rejects(()=>readSavedSingleton({request:async()=>[]},'homepage'),/did not confirm/);
+  assert.equal(missing,undefined);
 });
   await test('uploaded project, category, story, collaborator, testimonial and people media links survive database reloads',async()=>{
   const rows=[];
@@ -112,7 +131,7 @@ const quoteCalls=[];let quoteRow;
 const quoteFetch=async(address,options={})=>{
   const url=new URL(address);quoteCalls.push({url,options});
   if(url.pathname.endsWith('cms_live_snapshots'))return json(url.searchParams.get('content_kind')==='eq.singleton'?[{data:{defaultTourOrigin:'Lahore'}}]:[{data:{id:'place-1',status:'published',recordType:'place',heritageDomain:'cultural-tangible'}}]);
-  if(options.method==='POST'){quoteRow=JSON.parse(options.body);return new Response(null,{status:204});}
+  if(options.method==='POST'){quoteRow=JSON.parse(options.body);return json([quoteRow]);}
   if(options.method==='PATCH'){quoteRow={...quoteRow,...JSON.parse(options.body)};return json([quoteRow]);}
   return json([quoteRow],200,{'content-range':'0-0/1'});
 };
