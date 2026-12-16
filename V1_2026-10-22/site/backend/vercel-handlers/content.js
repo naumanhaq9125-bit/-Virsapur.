@@ -29,13 +29,13 @@ export default { async fetch(request) {
       if (["site", "homepage", "navigation", "seo"].includes(name) && session.profile.role !== "owner") return json({ ok: false, error: "Only an owner can change global site, homepage, navigation, or SEO settings." }, 403);
       await provider.save(name, value, session.user.id);
       let storedValue=value;
-      if (["projects", "archiveCategories", "collaborators", "stories"].includes(name)) {
+      if (["projects", "archiveCategories", "collaborators", "stories", "testimonials", "people"].includes(name)) {
         const rows=await readSavedCollection(provider,name);
         if(!Array.isArray(rows)||rows.length!==value.length)throw new Error("The database did not confirm the saved collection. Reload Admin before publishing.");
         const byId=new Map(rows.map(row=>[row.id,row.data]));
         for(const submitted of value){
           const stored=byId.get(submitted.id);
-          const coverMatches=name==="collaborators"?stored?.logo===submitted.logo&&stored?.logoMediaId===submitted.logoMediaId:stored?.featuredImage?.mediaId===submitted.featuredImage?.mediaId&&stored?.featuredImage?.src===submitted.featuredImage?.src;
+          const coverMatches=name==="collaborators"?stored?.logo===submitted.logo&&stored?.logoMediaId===submitted.logoMediaId:["testimonials","people"].includes(name)?stored?.image?.mediaId===submitted.image?.mediaId&&stored?.image?.src===submitted.image?.src:stored?.featuredImage?.mediaId===submitted.featuredImage?.mediaId&&stored?.featuredImage?.src===submitted.featuredImage?.src;
           if(!stored||!coverMatches||!isDeepStrictEqual(stored,submitted))throw new Error(`The ${name} record was not retained in the database. Retry Save before publishing.`);
         }
         storedValue=rows.map(row=>row.data);
