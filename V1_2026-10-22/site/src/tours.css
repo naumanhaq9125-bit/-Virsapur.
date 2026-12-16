@@ -79,3 +79,6 @@ body[data-route="/tours"] .programme-catalogue .editorial-panel-body{padding:22p
 .tour-quote [role=status]:empty{display:none}
 @media(max-width:900px){body[data-route="/tours"] .programme-catalogue .editorial-panel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tour-builder.section{grid-template-columns:minmax(0,1fr)}.tour-itinerary{position:static}}
 @media(max-width:620px){body[data-route="/tours"] .programme-catalogue .editorial-panel-grid{grid-template-columns:1fr;gap:18px}body[data-route="/tours"] .programme-catalogue .editorial-panel-body{min-height:0}.tour-custom-intro.section,.tour-quote.section{grid-template-columns:minmax(0,1fr);padding-inline:20px}.tour-builder.section{padding-inline:16px}.tour-discovery,.tour-itinerary,.tour-quote form{padding:18px}.tour-filters{grid-template-columns:1fr}.tour-filters label:first-child{grid-column:auto}.tour-place-list>li{align-items:flex-start}.tour-place-list button{flex:none}.tour-quote form{grid-template-columns:1fr}.tour-quote label,.tour-quote label:nth-last-of-type(-n+2),.tour-quote button,.tour-quote [role=status]{grid-column:1}}
+
+/* Give every editorial card one dependable image frame, regardless of source photo shape. */
+.editorial-panel-grid .editorial-panel .editorial-panel-image{width:100%;height:auto;aspect-ratio:4/3}
