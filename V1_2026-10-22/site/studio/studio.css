@@ -186,6 +186,17 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .nav-group-label{padding:5px 12px;color:#bfc0c5;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .sidebar nav{gap:0}
 .sidebar nav button{width:100%;min-width:0}
+.sidebar nav{gap:4px}
+.sidebar .nav-group{gap:3px;margin:0;padding:10px 0 4px;border-top:1px solid #ffffff20}
+.sidebar .nav-group:first-child{padding-top:0;border-top:0}
+.sidebar .nav-group-label{padding:4px 10px 6px;color:#c8c8cd;font-size:.64rem;letter-spacing:.1em}
+.sidebar nav button{min-height:40px;padding:9px 10px;border-left:3px solid transparent;border-radius:4px;font-size:.82rem;line-height:1.35;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.sidebar nav button:hover{background:#ffffff14;color:#fff}
+.sidebar nav button[aria-current="page"]{border-left-color:var(--gold);background:#ffffff1c;color:#fff;font-weight:700}
+.sidebar nav button:focus-visible{outline:2px solid #e4bd62;outline-offset:2px}
+.homepage-order-status{min-height:1.35em;margin:8px 0 0;color:#6b696d;font-size:.76rem;line-height:1.45}
+@media(max-width:760px){.sidebar nav{grid-template-columns:minmax(0,1fr)}.sidebar .nav-group{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.sidebar .nav-group-label{grid-column:1/-1}.sidebar nav button{min-height:44px}}
+@media(max-width:420px){.sidebar .nav-group{grid-template-columns:minmax(0,1fr)}}
 .dashboard-actions>div:first-child h2{margin:.25rem 0}
 .dashboard-actions>div:first-child p{margin:.35rem 0;color:#6b696d}
 .quick-action-groups{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px}

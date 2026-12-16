@@ -7,6 +7,12 @@ assert.equal(T.page(records,1).items.length,25);
 assert.equal(T.page(records,40).items.length,25);
 assert.equal(T.page(records,999).page,40);
 assert.equal(T.page([],99).page,1);
+const homepageOrder=['hero','stories','projects'];
+assert.deepEqual(T.moveOrder(homepageOrder,1,-1),['stories','hero','projects'],'homepage Move up swaps an item with its previous item');
+assert.deepEqual(T.moveOrder(homepageOrder,1,1),['hero','projects','stories'],'homepage Move down swaps an item with its next item');
+assert.equal(T.moveOrder(homepageOrder,0,-1),homepageOrder,'first homepage item cannot move above the start');
+assert.equal(T.moveOrder(homepageOrder,2,1),homepageOrder,'last homepage item cannot move below the end');
+assert.deepEqual(homepageOrder,['hero','stories','projects'],'reordering does not mutate saved data before Save homepage');
 assert.equal(T.filter(records,{q:'Heritage 999'}).length,1);
 assert.equal(T.filter(records,{q:'long-form'}).length,0,'List search must not search full bodies');
 assert(T.filter(records,{status:'review',region:'Punjab',category:'category-1',tag:'architecture'}).every(r=>r.status==='review'&&r.province==='Punjab'&&r.categoryIds.includes('category-1')));
@@ -33,4 +39,4 @@ assert.equal(T.source('Legacy printed reference',{title:'Legacy printed referenc
 assert.equal(T.source({title:'Old',url:'https://example.org',page:12,notes:{verified:true}},{title:'Updated',url:'https://example.org',publisher:'Museum',accessDate:'2026-10-22'}).page,12);
 assert.match(T.csv([{id:'x',title:'=HYPERLINK("bad")'}]),/'=HYPERLINK/,'CSV formula injection must be neutralised');
 assert.deepEqual(T.terms('brick, water\nbrick\n painting'),['brick','water','painting']);
-console.log('Local Studio helper checks passed: 25-row pagination, body-free search, exact filters, immutable bulk changes, review gating, nested provenance preservation, legacy references, safe CSV export.');
+console.log('Local Studio helper checks passed: homepage order swaps and boundaries, 25-row pagination, body-free search, exact filters, immutable bulk changes, review gating, nested provenance preservation, legacy references, safe CSV export.');
