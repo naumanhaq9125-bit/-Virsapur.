@@ -27,5 +27,6 @@ assert(js.includes('map(row=>row.dataset.pickRow)'),'Homepage content save reads
 assert.match(js,/save\("homepage",page\)/,'Save homepage persists the captured order');
 assert(js.includes('Select Save homepage to keep this order.'),'The UI explains that moving rows stages changes until save');
 assert(css.includes('.sidebar nav button:focus-visible')&&css.includes('@media(max-width:760px){.sidebar nav'),'Sidebar has keyboard focus styling and a mobile layout');
+assert(js.includes('class="record-flag-options" role="group" aria-label="Collaborator visibility"')&&css.includes('.record-flag-options input[type="checkbox"]'),'Collaborator visibility checkboxes share an aligned, responsive control group');
 
 console.log(`Admin navigation and homepage ordering contract checks passed (${destinations.length} sidebar destinations; all homepage move controls, order capture and save wiring).`);
