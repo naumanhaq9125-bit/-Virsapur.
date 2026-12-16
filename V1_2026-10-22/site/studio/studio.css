@@ -196,11 +196,11 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .dashboard-backup-tools form label{display:grid;gap:8px;font-size:.82rem;font-weight:600}
 .testimonial-admin-editor .direct-image-upload-slot{display:block;margin-top:16px}
 .testimonial-admin-editor .direct-image-upload-slot .direct-image-upload{width:100%;margin:0}
-.dashboard-priority{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr);gap:20px;align-items:start;margin-bottom:18px;padding:22px 24px;border:1px solid #ded4c6;border-left:4px solid var(--gold);border-radius:8px;background:#fff}
+.dashboard-priority{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin-bottom:18px;padding:22px 24px;border:1px solid #ded4c6;border-left:4px solid var(--gold);border-radius:8px;background:#fff}
 .dashboard-priority h2{margin:4px 0 8px;font:600 1.45rem Georgia,serif}
 .dashboard-priority>div:first-child>p:last-child{max-width:440px;margin:0;color:#6b696d;font-size:.84rem;line-height:1.55}
-.dashboard-review-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.dashboard-review-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid #eee5d8;border-radius:6px;background:#fbf8f2}
+.dashboard-review-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.dashboard-review-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;padding:10px 12px;border:1px solid #eee5d8;border-radius:6px;background:#fbf8f2}
 .dashboard-review-list li>span{display:grid;gap:4px;min-width:0}
 .dashboard-review-list li strong{font-size:.82rem;overflow-wrap:anywhere}
 .dashboard-review-list li small{color:#756d64;font-size:.72rem}
@@ -212,7 +212,8 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .metric--published{border-top:3px solid #6f8a69}
 .dashboard-process>summary{cursor:pointer;font-weight:700;font-size:.9rem}
 .dashboard-process[open]>summary{padding-bottom:14px;border-bottom:1px solid #eee5d8}
-@media(max-width:760px){.dashboard-priority{grid-template-columns:1fr;padding:18px 16px}.dashboard-review-list li{align-items:flex-start}}
+@media(max-width:1050px){.dashboard-review-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.dashboard-priority{padding:18px 16px}.dashboard-review-list{grid-template-columns:1fr}.dashboard-review-list li{align-items:center}}
 @media(max-width:760px){.quick-action-groups{grid-template-columns:1fr;gap:18px}}
 
 /* Compact category visibility flags and present dashboard logs as readable activity cards. */
