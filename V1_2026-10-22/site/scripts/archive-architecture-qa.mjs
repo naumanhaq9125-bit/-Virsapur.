@@ -10,7 +10,18 @@ await mkdir(artifactRoot,{recursive:true});
 const report={startedAt:new Date().toISOString(),checks:[],restored:false};
 const check=(condition,label,detail="")=>{report.checks.push({label,passed:Boolean(condition),detail});if(!condition)throw new Error(`${label}${detail?`: ${detail}`:""}`);};
 async function request(path,options={}){const response=await fetch(`${origin}${path}`,{headers:{"content-type":"application/json",...(options.headers||{})},...options});const text=await response.text();if(!response.ok)throw new Error(`${options.method||"GET"} ${path} returned ${response.status}: ${text}`);return text?JSON.parse(text):null;}
-async function put(name,value){return request(`/api/content/${name}`,{method:"PUT",body:JSON.stringify(value)});}
+async function put(name,value){
+  const savedAt=Date.now();
+  const result=await request(`/api/content/${name}`,{method:"PUT",body:JSON.stringify(value)});
+  const deadline=savedAt+120000;
+  while(Date.now()<deadline){
+    const build=await request("/api/preview-build-status");
+    if(build.status?.state==="failed")throw new Error(`Preview rebuild failed: ${build.status.error||"unknown error"}`);
+    if(build.status?.state==="ready"&&Date.parse(build.status.completedAt||"")>=savedAt)return result;
+    await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  throw new Error(`Preview rebuild did not finish after saving ${name}.`);
+}
 async function page(path){const response=await fetch(`${origin}${path}`);const text=await response.text();check(response.ok,`HTTP ${path}`,String(response.status));return text;}
 
 const originals=await request("/api/content");
@@ -28,7 +39,7 @@ try{
   await put("archiveCategories",categories);
   check((await page("/preview/archives/category/qa-field-notes/")).includes("QA Field Notes"),"Dynamic category route builds in Preview");
 
-  const story={...structuredClone(originals.stories[0]),id:"qa-story",slug:"qa-category-story",status:"published",featured:true,title:"A Temporary Archive Story for Category Testing",summary:"A local-only test record proving that Archive stories can be assigned to a newly created category.",primaryCategoryId:category.id,categoryIds:[category.id],category:category.title,body:[{type:"paragraph",text:"This temporary editorial record verifies the complete local Archive workflow without changing canonical production content."}],sortOrder:997,seo:{title:"Temporary Archive Story | Virsapur",description:"A local-only test story for the Virsapur Archive publishing workflow."}};
+  const story={...structuredClone(originals.stories[0]),id:"qa-story",slug:"qa-category-story",status:"published",editorialReviewRequired:false,aiAssisted:false,references:[],featured:true,title:"A Temporary Archive Story for Category Testing",summary:"A local-only test record proving that Archive stories can be assigned to a newly created category.",primaryCategoryId:category.id,categoryIds:[category.id],category:category.title,body:[{type:"paragraph",text:"This temporary editorial record verifies the complete local Archive workflow without changing canonical production content."}],sortOrder:997,seo:{title:"Temporary Archive Story | Virsapur",description:"A local-only test story for the Virsapur Archive publishing workflow."}};
   await put("stories",[...originals.stories,story]);
   const categoryHtml=await page("/preview/archives/category/qa-field-notes/");
   check(categoryHtml.includes(story.title),"New story appears on its assigned category landing");
