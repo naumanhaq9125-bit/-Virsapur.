@@ -392,3 +392,21 @@ input[type="search"]::-webkit-search-decoration{display:none}
   .trip-selected-item .trip-day-label,.trip-selected-item .trip-order-actions,.trip-selected-item .trip-remove-stop{grid-column:2;width:100%}
   .trip-day-label select,.trip-order-actions button,.trip-remove-stop{width:100%;min-width:0}
 }
+
+/* Keep key public controls readable and easy to tap on narrow screens. */
+@media (max-width: 700px) {
+  body[data-route="/"] .discovery-hero-content .hero-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 380px; }
+  body[data-route="/"] .discovery-hero-content .hero-actions .button { width: 100%; min-height: 48px; justify-content: space-between; padding: 13px 16px; font-size: 12px; }
+  .discovery-shelf-action { font-size: 10px; }
+}
+@media (max-width: 620px) {
+  .map-app[data-map-variant] .map-prev { min-height: 44px; padding: 10px 12px; font-size: 10px; }
+  .map-app[data-map-variant] .map-scope span { font-size: 8px; line-height: 1.4; }
+}
+
+@media (max-width: 360px) {
+  .discovery-hero-content { left: 16px; right: 16px; }
+  .discovery-hero h1 { font-size: clamp(38px, 11vw, 44px); }
+  .contact-composition form { padding: 18px 14px; }
+  .trip-form-shell { padding-inline: 12px; }
+}
