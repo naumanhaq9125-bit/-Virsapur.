@@ -1,5 +1,5 @@
 /* Narrow extension of the approved editorial-panel system. */
-.archive-discovery .filters--archive { display:grid; gap:1rem; align-items:end; }
+.archive-discovery .filters--archive { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,auto) auto; gap:1rem; align-items:end; }
 .archive-discovery .archive-primary-filters,.archive-discovery .archive-advanced-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; align-items:end; }
 .archive-discovery .filters--archive label { display:grid; gap:.45rem; min-width:0; }
 .archive-discovery .filters--archive input,.archive-discovery .filters--archive select { width:100%; min-width:0; }
@@ -23,5 +23,6 @@
 .archive-discovery-placeholder span { font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; opacity:.6; }
 .archive-discovery-empty { padding:1rem 0; }
 .archive-discovery [hidden] { display:none!important; }
+@media(max-width:1100px) { .archive-discovery .filters--archive { grid-template-columns:minmax(0,1fr); }.archive-discovery .archive-filter-actions { justify-content:flex-start; } }
 @media(max-width:800px) { .archive-discovery .archive-primary-filters,.archive-discovery .archive-advanced-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:520px) { .archive-discovery .archive-primary-filters,.archive-discovery .archive-advanced-grid { grid-template-columns:minmax(0,1fr); }.archive-advanced-filters summary{flex-wrap:wrap;gap:.4rem .65rem}.archive-filter-hint{font-size:.7rem}.archive-discovery .archive-filter-actions{align-items:stretch;flex-direction:column}.archive-discovery .archive-filter-actions>*{width:100%}.archive-discovery .filters--archive .filter-reset{justify-self:center} }
