@@ -15,6 +15,51 @@
   letter-spacing: .08em;
 }
 
+/* Authenticated CMS previews use the public typography with a contained, responsive frame. */
+body[data-mode="preview"] .dev-bar {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: none;
+  padding: 10px clamp(16px, 4vw, 48px);
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 0;
+  background: var(--ink, #2f3239);
+  color: #fff;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+.authenticated-preview {
+  width: min(100% - 40px, 1280px);
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 72px) 0;
+}
+.people-preview {
+  display: grid;
+  gap: clamp(22px, 4vw, 44px);
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.people-preview > img {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 52vw, 660px);
+  object-fit: cover;
+  object-position: center 28%;
+  background: var(--paper, #f6f0e6);
+}
+.people-preview > div { max-width: 800px; }
+.people-preview h1 { margin: 8px 0 18px; font: 600 clamp(38px, 6vw, 68px)/1.02 var(--serif, Georgia, serif); }
+.people-preview > div > p:last-child { max-width: 72ch; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.7; }
+@media (max-width: 600px) {
+  .authenticated-preview { width: min(100% - 32px, 1280px); padding: 24px 0 40px; }
+  .people-preview { gap: 20px; }
+  .people-preview > img { height: auto; aspect-ratio: 4 / 3; object-position: center 25%; }
+}
+
 .demo-badge,
 .status-badge {
   display: inline-block;
