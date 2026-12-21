@@ -54,10 +54,32 @@ body[data-mode="preview"] .dev-bar {
 .people-preview > div { max-width: 800px; }
 .people-preview h1 { margin: 8px 0 18px; font: 600 clamp(38px, 6vw, 68px)/1.02 var(--serif, Georgia, serif); }
 .people-preview > div > p:last-child { max-width: 72ch; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.7; }
+.collaborator-preview {
+  display: grid;
+  gap: clamp(24px, 4vw, 42px);
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.collaborator-preview > img {
+  display: block;
+  width: 100%;
+  height: clamp(260px, 42vw, 480px);
+  padding: clamp(24px, 6vw, 72px);
+  border: 1px solid var(--line, #d9d0c5);
+  border-radius: 12px;
+  background: #fff;
+  object-fit: contain;
+}
+.collaborator-preview h1 { margin: 6px 0 18px; font: 600 clamp(36px, 5vw, 60px)/1.05 var(--serif, Georgia, serif); }
+.collaborator-preview a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.collaborator-preview-logo--empty { display: grid; min-height: 240px; place-items: center; border: 1px dashed var(--line, #d9d0c5); border-radius: 12px; color: var(--stone, #666); background: #fff; }
 @media (max-width: 600px) {
   .authenticated-preview { width: min(100% - 32px, 1280px); padding: 24px 0 40px; }
   .people-preview { gap: 20px; }
   .people-preview > img { height: auto; aspect-ratio: 4 / 3; object-position: center 25%; }
+  .collaborator-preview { gap: 22px; }
+  .collaborator-preview > img { height: clamp(220px, 65vw, 340px); padding: 24px; border-radius: 8px; }
 }
 
 .demo-badge,

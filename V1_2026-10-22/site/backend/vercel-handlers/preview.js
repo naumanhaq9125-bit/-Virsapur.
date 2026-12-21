@@ -10,6 +10,7 @@ const imageSrc = image => {
   if (/^https?:\/\//.test(image.src || image)) return safeUrl(image.src || image);
   const item = typeof image === "string" ? { src: image } : image;
   if (!item.src || !/^\/?assets\/[a-z0-9_./-]+$/i.test(item.src) || item.src.includes('..')) return '';
+  if (/^\/?assets\/collaborators\/[a-z0-9._/-]+$/i.test(item.src)) return `/${item.src.replace(/^\//, "")}`;
   const stem = item.optimizedStem || item.src.replace(/^assets\//, "").replace(/\.[^.]+$/, "").replace(/_/g, "-");
   return `/assets/optimized/${stem}-${Math.min(item.width || 1280, 1280)}.webp`;
 };
@@ -25,7 +26,8 @@ function bodyHtml(body) {
     : `<p>${esc(block.text || "")}</p>`).join("");
 }
 export function renderRecordPreview(record, collection) {
-  const image = record.featuredImage || record.image || (record.logo ? {src:record.logo,alt:`${record.name||"Collaborator"} logo`} : null);
+  const image = record.featuredImage || record.image || (record.logo ? (typeof record.logo === "object" ? record.logo : {src:record.logo,alt:`${record.name||"Collaborator"} logo`}) : null);
+  if (collection === "collaborators" && image?.alt) image.alt = image.alt.replace(/\s+logo$/i, "");
   const previewImage = imageSrc(image);
   const eyebrow = collection === "stories" ? record.category || "Story" : collection === "projects" ? "Project case study" : collection === "events" ? "Scheduled activity" : record.kind || "Programme";
   if(collection==="testimonials")return `<article class="testimonial-community"><div class="testimonial-community-card">${previewImage?`<img src="${esc(previewImage)}" alt="${esc(image.alt||record.attribution||"")}">`:""}<blockquote><p>“${esc(record.quote||"")}”</p><footer><strong>${esc(record.attribution||"")}</strong>${record.role?`<span>${esc(record.role)}</span>`:""}</footer></blockquote></div></article>`;
@@ -50,7 +52,13 @@ export default { async fetch(request) {
     const route = requestedRoute;
     const content = await hydratePrivateMediaPreviews(await createSupabaseProvider().loadAll());
     const record = collection && id ? content[collection]?.find(item => item.id === id) : null;
-    if (record) resolveMediaReferences(record, content.media);
+    if (record) {
+      resolveMediaReferences(record, content.media);
+      if (collection === "collaborators" && record.logoMediaId) {
+        const logoMedia = content.media?.find(item => item.id === record.logoMediaId);
+        if (logoMedia) record.logo = logoMedia;
+      }
+    }
     if (collection && id && !record) return json({ ok: false, error: "Preview record not found." }, 404);
     const main = record ? renderRecordPreview(record, collection) : `<section class="page-hero"><div><p class="overline">Authenticated preview</p><h1>Public route preview</h1><p>This frame shows the current live route. Open a record from its editor to preview the saved draft.</p><a class="button" href="${esc(route)}">Open ${esc(route)}</a></div></section><iframe src="${esc(route)}" title="Current public route" style="width:100%;height:75vh;border:0"></iframe>`;
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(record?.title || "Virsapur preview")}</title><link rel="stylesheet" href="/styles.css"></head><body data-mode="preview"><div class="dev-bar">AUTHENTICATED DRAFT PREVIEW · NOT PUBLIC</div><main id="main" class="authenticated-preview">${main}</main></body></html>`;

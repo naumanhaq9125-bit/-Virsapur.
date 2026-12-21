@@ -157,6 +157,8 @@ await test('authenticated record previews render each editor content type and ne
   const quote=renderRecordPreview({quote:'Visitor quote',attribution:'Ayesha',role:'Participant',image},'testimonials');assert(quote.includes('Visitor quote')&&quote.includes('Ayesha')&&quote.includes('Participant'));
   const place=renderRecordPreview({title:'Draft place',components:[{name:'Main gate',latitude:31,longitude:74,image}]},'heritagePlaces');assert(place.includes('Main gate')&&place.includes('31, 74')&&place.includes('draft.webp'));
   const collaborator=renderRecordPreview({name:'Partner',logo:image.src,url:'https://partner.example.invalid'},'collaborators');assert(collaborator.includes('Partner')&&collaborator.includes('draft.webp'));
+  const localLogo=renderRecordPreview({name:'Global Shapers Community',logo:'assets/collaborators/global-shapers-community.png'},'collaborators');assert(localLogo.includes('/assets/collaborators/global-shapers-community.png'));
+  const linkedLogo=renderRecordPreview({name:'Linked partner',logo:{src:'https://mock.supabase.co/logo.webp',alt:'Partner logo',derivatives:{webp1280:'https://mock.supabase.co/logo-preview.webp'}}},'collaborators');assert(linkedLogo.includes('https://mock.supabase.co/logo-preview.webp'));
 });
 await test('People section preview opens its styled public route and profile upload links saved media',async()=>{
   const studio=await readFile(new URL('../studio/studio.js',import.meta.url),'utf8');
