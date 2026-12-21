@@ -165,8 +165,8 @@
 .editor-form .specific-fields { min-width: 0; padding: 18px; border: 1px solid #e2d8cb; border-radius: 8px; background: #fbf8f2; }
 .editor-form .specific-fields > .field-grid { gap: 16px 20px; }
 .editor-form .specific-fields .field-help { margin: 0; line-height: 1.55; }
-label:has(> input[type="checkbox"]) { display: flex !important; align-items: flex-start; gap: 10px !important; min-width: 0; line-height: 1.5; font-weight: 500; }
-label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height: 18px; min-width: 18px; margin: 2px 0 0; padding: 0; accent-color: var(--red); }
+label:has(> input[type="checkbox"]) { display: flex !important; align-items: center; gap: 10px !important; min-width: 0; line-height: 1.5; font-weight: 500; }
+label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height: 18px; min-width: 18px; margin: 0; padding: 0; accent-color: var(--red); }
 .editor-form .direct-image-upload { display: grid; gap: 15px; min-width: 0; margin: 22px 0 0; padding: 20px; border: 1px solid #d8cfc2; border-radius: 9px; background: #fbf8f2; }
 .editor-form .direct-image-upload legend { padding: 0 8px; font-size: .94rem; font-weight: 700; }
 .editor-form .direct-image-upload > p { margin: 0; line-height: 1.5; color: #615e61; }
