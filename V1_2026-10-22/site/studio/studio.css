@@ -225,6 +225,7 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .dashboard-empty-state strong{font-size:.83rem}
 .metric--review{border-top:3px solid var(--gold)}
 .metric--published{border-top:3px solid #6f8a69}
+.metric strong{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;line-height:1.15;min-height:1.15em}
 .dashboard-process>summary{cursor:pointer;font-weight:700;font-size:.9rem}
 .dashboard-process[open]>summary{padding-bottom:14px;border-bottom:1px solid #eee5d8}
 @media(max-width:1050px){.dashboard-review-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
