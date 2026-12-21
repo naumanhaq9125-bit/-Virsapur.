@@ -6,6 +6,7 @@ import {cmsConfig} from '../src/cms/config.mjs';
 import {CONTENT_COLLECTIONS,createContentExport,createWorkingSeedSql} from '../backend/content-contract.mjs';
 import {createHostedQuoteHandlers,readQuoteJson} from '../backend/custom-tour-quotes.mjs';
 import {readSavedCollection,readSavedSingleton} from '../backend/vercel-handlers/content.js';
+import {renderRecordPreview} from '../backend/vercel-handlers/preview.js';
 
 const tests=[];
 async function test(name,fn){await fn();tests.push(name);}
@@ -71,8 +72,9 @@ await test('homepage and site settings require exact database confirmation',asyn
   const missing=await assert.rejects(()=>readSavedSingleton({request:async()=>[]},'homepage'),/did not confirm/);
   assert.equal(missing,undefined);
 });
-  await test('uploaded project, category, story, collaborator, testimonial and people media links survive database reloads',async()=>{
+  await test('uploaded media links survive save and database reload for every image-bearing CMS editor',async()=>{
   const rows=[];
+  const singletons=[];
   const persistedFetch=async(address,options={})=>{
     const url=new URL(address),table=url.pathname.split('/').at(-1);
     if(options.method==='POST'&&table==='cms_records'){
@@ -80,11 +82,17 @@ await test('homepage and site settings require exact database confirmation',asyn
       for(const row of saved){const index=rows.findIndex(item=>item.collection===row.collection&&item.id===row.id);if(index<0)rows.push(row);else rows[index]=row;}
       return json(saved);
     }
+    if(table==='cms_singletons'&&options.method==='POST'){
+      const saved=JSON.parse(options.body),index=singletons.findIndex(item=>item.key===saved.key);
+      if(index<0)singletons.push(saved);else singletons[index]=saved;
+      return json([saved]);
+    }
     if(options.method&&options.method!=='GET')return new Response(null,{status:204});
     if(table==='cms_records'){
       const collection=url.searchParams.get('collection')?.replace(/^eq\./,'');
       return json(rows.filter(row=>!collection||row.collection===collection).slice(Number(url.searchParams.get('offset')||0),Number(url.searchParams.get('offset')||0)+Number(url.searchParams.get('limit')||200)));
     }
+    if(table==='cms_singletons')return json(singletons.filter(item=>!url.searchParams.get('key')||item.key===url.searchParams.get('key').replace(/^eq\./,'')));
     return json([]);
   };
   const db=createSupabaseProvider({config:cmsConfig(env),fetch:persistedFetch});
@@ -93,14 +101,27 @@ await test('homepage and site settings require exact database confirmation',asyn
   await db.save('media',[media],'actor');
   await db.save('projects',[{id:'project-cover-qa',status:'draft',title:'Heritage project',slug:'heritage-project',summary:'A project.',featuredImage:cover}],'actor');
   await db.save('archiveCategories',[{id:'category-cover-qa',status:'draft',title:'Architecture',slug:'architecture',summary:'A category.',featuredImage:cover}],'actor');
-  await db.save('stories',[{id:'story-cover-qa',status:'draft',title:'Heritage story',slug:'heritage-story',summary:'A story.',featuredImage:cover}],'actor');
+  await db.save('stories',[{id:'story-cover-qa',status:'draft',title:'Heritage story',slug:'heritage-story',summary:'A story.',featuredImage:cover,body:[{type:'image',image:cover},{type:'gallery',images:[cover]}]}],'actor');
+  await db.save('programmes',[{id:'programme-cover-qa',status:'draft',title:'Heritage programme',slug:'heritage-programme',summary:'A programme.',featuredImage:cover}],'actor');
+  await db.save('events',[{id:'event-cover-qa',status:'draft',title:'Official trip',slug:'official-trip',scheduleType:'heritage-trip',image:cover,seo:{image:cover.src}}],'actor');
+  await db.save('heritagePlaces',[{id:'place-cover-qa',status:'draft',title:'Heritage place',slug:'heritage-place',recordType:'place',image:cover.src,imageAlt:cover.alt,components:[{id:'place-component-cover-qa',name:'Main detail image',latitude:null,longitude:null,coordinateStatus:'missing-at-source',image:cover,images:[cover]}]}],'actor');
   await db.save('collaborators',[{id:'collaborator-logo-qa',status:'draft',name:'Heritage partner',logo:media.src,logoMediaId:media.id}],'actor');
   await db.save('testimonials',[{id:'testimonial-photo-qa',status:'draft',quote:'A thoughtful heritage experience.',attribution:'QA visitor',image:cover}],'actor');
   await db.save('people',[{id:'person-photo-qa',type:'person',status:'draft',name:'QA profile',role:'Founder',slug:'qa-profile',biography:'A test profile.',image:cover,sortOrder:1}],'actor');
+  const homepage={seo:{title:'QA homepage',description:'Image persistence check'},hero:{image:cover},about:{images:[cover]},finalAction:{image:cover},modules:[]};
+  await db.save('homepage',homepage,'actor');
   const reloaded=await db.loadAll();
   assert.equal(reloaded.projects[0].featuredImage.mediaId,media.id);
   assert.equal(reloaded.archiveCategories[0].featuredImage.src,media.src);
   assert.equal(reloaded.stories[0].featuredImage.mediaId,media.id);
+  assert.equal(reloaded.stories[0].body[0].image.mediaId,media.id);
+  assert.equal(reloaded.stories[0].body[1].images[0].mediaId,media.id);
+  assert.equal(reloaded.programmes[0].featuredImage.mediaId,media.id);
+  assert.equal(reloaded.events[0].image.mediaId,media.id);
+  assert.equal(reloaded.events[0].seo.image,media.src);
+  assert.equal(reloaded.heritagePlaces[0].image,media.src);
+  assert.equal(reloaded.heritagePlaces[0].components[0].image.mediaId,media.id);
+  assert.equal(reloaded.heritagePlaces[0].components[0].images[0].mediaId,media.id);
   assert.equal(reloaded.collaborators[0].logoMediaId,media.id);
   assert.equal(reloaded.collaborators[0].logo,media.src);
   assert.equal(reloaded.testimonials[0].image.mediaId,media.id);
@@ -108,6 +129,49 @@ await test('homepage and site settings require exact database confirmation',asyn
   assert.equal(reloaded.people[0].image.mediaId,media.id);
   assert.equal(reloaded.people[0].image.src,media.src);
   assert.equal(reloaded.media[0].id,media.id);
+  assert.deepEqual(await readSavedSingleton(db,'homepage'),homepage);
+});
+await test('Restore as draft creates a safety revision and leaves live publication untouched',async()=>{
+  const safetyRevisions=[];
+  let current={collection:'stories',id:'story-restore-qa',slug:'current-story',status:'published',data:{id:'story-restore-qa',slug:'current-story',status:'published',title:'Current story',summary:'Current working version.'}};
+  const prior={id:'revision-restore-qa',collection:'stories',record_id:current.id,status:'published',data:{id:current.id,slug:'earlier-story',status:'published',title:'Earlier story',summary:'Earlier saved version.'}};
+  const restoreProvider=createSupabaseProvider({config:cmsConfig(env),fetch:async(address,options={})=>{
+    const url=new URL(address),table=url.pathname.split('/').at(-1);
+    if(table==='cms_revisions'&&options.method==='POST'){safetyRevisions.push(JSON.parse(options.body));return new Response(null,{status:204});}
+    if(table==='cms_revisions')return json([prior]);
+    if(table==='cms_records'&&options.method==='PATCH'){current={...current,...JSON.parse(options.body)};return json([current]);}
+    if(table==='cms_records')return json([current]);
+    return new Response(null,{status:204});
+  }});
+  const result=await restoreProvider.restoreRevision(prior.id,'actor-restore-qa');
+  assert.equal(result.record.title,'Earlier story');assert.equal(result.record.status,'draft');
+  assert.equal(current.status,'draft');assert.equal(current.data.title,'Earlier story');
+  assert.equal(safetyRevisions.length,1);assert.equal(safetyRevisions[0].reason,'pre-restore');assert.equal(safetyRevisions[0].data.title,'Current story');
+});
+await test('authenticated record previews render each editor content type and nested images safely',async()=>{
+  const image={src:'https://mock.supabase.co/storage/v1/object/public/virsapur-public/draft.webp',alt:'Draft building'};
+  const story=renderRecordPreview({title:'Draft story',summary:'Story summary',featuredImage:image,body:[{type:'image',image,caption:'Detail view'}]},'stories');
+  assert(story.includes('Draft story')&&story.includes('Draft building')&&story.includes('Detail view'));
+  const category=renderRecordPreview({title:'Draft category',summary:'Category summary',description:'Category detail'},'archiveCategories');assert(category.includes('Category detail'));
+  const person=renderRecordPreview({name:'Draft person',role:'Researcher',biography:'Profile biography',image},'people');assert(person.includes('Draft person')&&person.includes('Profile biography')&&person.includes('draft.webp'));
+  const quote=renderRecordPreview({quote:'Visitor quote',attribution:'Ayesha',role:'Participant',image},'testimonials');assert(quote.includes('Visitor quote')&&quote.includes('Ayesha')&&quote.includes('Participant'));
+  const place=renderRecordPreview({title:'Draft place',components:[{name:'Main gate',latitude:31,longitude:74,image}]},'heritagePlaces');assert(place.includes('Main gate')&&place.includes('31, 74')&&place.includes('draft.webp'));
+  const collaborator=renderRecordPreview({name:'Partner',logo:image.src,url:'https://partner.example.invalid'},'collaborators');assert(collaborator.includes('Partner')&&collaborator.includes('draft.webp'));
+});
+await test('People section preview opens its styled public route and profile upload links saved media',async()=>{
+  const studio=await readFile(new URL('../studio/studio.js',import.meta.url),'utf8');
+  assert(studio.includes('const previewPageHref = route => isProduction ? route : `/preview${route}`'));
+  assert(studio.includes('Preview People section'));
+  const people=studio.slice(studio.indexOf('function peopleView(){'),studio.indexOf('function simpleCollection('));
+  assert(people.includes('await uploadOwnedImage(form,"people")'));
+  assert(people.includes('image:media?{...media,mediaId:media.id}:current.image'));
+  assert(people.includes('save("people",next)'));
+  const testimonials=studio.slice(studio.indexOf('function testimonialsView(){'),studio.indexOf('async function contactEnquiriesView('));
+  assert(testimonials.includes('await uploadOwnedImage(form,"testimonials")'));
+  assert(testimonials.includes('image:media?{...media,mediaId:media.id}:current.image'));
+  assert(testimonials.includes('save("testimonials",next)'));
+  const mediaUpload=studio.slice(studio.indexOf('async function uploadOwnedImage('),studio.indexOf('function drawDirectImagePreview('));
+  assert(mediaUpload.includes('request("/api/media"')&&mediaUpload.includes('ownedPhoto:true'));
 });
 await test('transport and collection boundary',async()=>{
   const before=calls.length;await assert.rejects(()=>provider.request('/anything',{method:'POST',body:{body:'x'.repeat(1048576)}}),e=>e.status===413);assert.equal(calls.length,before);
