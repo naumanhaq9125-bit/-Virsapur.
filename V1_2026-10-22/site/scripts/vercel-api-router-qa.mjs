@@ -18,7 +18,7 @@ const contentBytes=Buffer.byteLength(await response.text());
 assert(contentBytes<4_500_000,`Admin content response exceeds Vercel's 4.5 MB function limit: ${contentBytes} bytes.`);
 
 const routes=[
-  '/api/activity','/api/admin-custom-tour-quotes','/api/admin/trip-bookings','/api/admin/trip-bookings/VT-qa',
+  '/api/activity','/api/admin-custom-tour-quotes','/api/admin/content-record-delete','/api/admin/trip-bookings','/api/admin/trip-bookings/VT-qa',
   '/api/auth/login','/api/auth/logout','/api/auth/profile','/api/auth/session','/api/auth/signup',
   '/api/auth-login','/api/auth-logout','/api/auth-session','/api/content','/api/custom-tour-quotes',
   '/api/export','/api/import','/api/media','/api/media-preview','/api/member/places',

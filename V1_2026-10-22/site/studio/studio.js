@@ -110,6 +110,31 @@
     saveState.textContent=unpublish?"Starting unpublish deployment…":"Validating and starting deployment…";
     try{const result=await request("/api/publish",{method:"POST",body:JSON.stringify({collection,id,unpublish})});activePublishJobId=result.job.id;saveState.textContent=result.message;await load();await pollPublishStatus();return true;}catch(error){saveState.textContent="Publishing needs attention";alert(error.message);return false;}
   }
+  function attachPermanentDelete(){
+    if(!isProduction||session?.role!=="owner")return;
+    const collection=({stories:"stories",projects:"projects",programmes:"programmes",events:"events",archiveCategories:"archiveCategories",collaborators:"collaborators",people:"people",testimonials:"testimonials",heritagePlaces:"heritagePlaces"})[view];
+    if(!collection||!selected||selected==="new")return;
+    const record=(data[collection]||[]).find(item=>item.id===selected);
+    const form=panel.querySelector(".editor-form");
+    const actions=form?.querySelector(".form-actions");
+    if(!record||!actions||actions.querySelector("[data-permanent-delete]"))return;
+    const button=document.createElement("button");button.type="button";button.className="danger permanent-delete-button";button.dataset.permanentDelete="";button.textContent="Delete permanently";
+    const feedback=document.createElement("p");feedback.className="permanent-delete-feedback";feedback.dataset.permanentDeleteFeedback="";feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
+    const unsaved=unsavedRecordIds.has(record.id)||form.dataset.localDirty==="true";
+    const isLive=record.status==="published";
+    button.disabled=unsaved||isLive;
+    form.addEventListener("input",()=>{button.disabled=true;feedback.textContent="Save your changes before deleting this record.";},{once:true});
+    if(unsaved)feedback.textContent="Save this record before deleting it.";
+    else if(isLive)feedback.textContent="Unpublish and promote the removal before deleting this live record.";
+    button.addEventListener("click",async()=>{
+      const name=record.title||record.name||record.attribution||record.id;
+      if(!window.confirm(`Permanently delete “${name}”? This cannot be undone. A revision will be retained for audit.`))return;
+      button.disabled=true;feedback.textContent="Deleting record…";
+      try{const result=await request("/api/admin/content-record-delete",{method:"DELETE",body:JSON.stringify({collection,id:record.id})});saveState.textContent=result.message;selected=null;await load();}
+      catch(error){feedback.textContent=error.message;button.disabled=false;}
+    });
+    actions.append(button);actions.after(feedback);
+  }
   async function completeTripRemoval(jobId){
     try{
       for(let attempt=0;attempt<60;attempt++){
@@ -647,7 +672,7 @@
     panel.querySelector("[data-testimonial-create]").addEventListener("click",()=>{selected="new";testimonialsView();});
     panel.querySelectorAll("[data-testimonial-select]").forEach(button=>button.addEventListener("click",()=>{selected=button.dataset.testimonialSelect;testimonialsView();}));
     panel.querySelector("[data-testimonial-homepage]").addEventListener("click",event=>{event.preventDefault();view="homepage";selected=null;render();});
-    const form=panel.querySelector("[data-testimonial-form]");if(!form)return;
+    const form=panel.querySelector("[data-testimonial-form]");if(!form)return;form.querySelector(".preview-link")?.remove();
     form.querySelector("[data-testimonial-image-slot]").innerHTML=directImageUploadMarkup("testimonials");
     attachDirectImageUpload(form,"testimonials",current);
     form.elements.status.value=current.status||"draft";restrictDirectPublishing(form.elements.status,current.status);
@@ -738,7 +763,9 @@
   function focusWorkspaceStart(){const workspace=document.querySelector("#workspace"),topbar=workspace?.querySelector(".topbar");workspace?.focus({preventScroll:true});topbar?.scrollIntoView({block:"start"});}
   async function quotesView(){title.textContent='Custom Tour Requests';context.textContent=isProduction?'Private requests · authenticated':'Private local requests';if(isProduction&&!data.adminCapabilities?.customTourQuotes){panel.innerHTML='<p class="notice" role="status">Custom Tour Requests are off in Vercel Production. Set CUSTOM_TOUR_QUOTES_ENABLED=true and redeploy to receive tour requests.</p>';return;}try{if(!window.VirsapurQuotesView)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=assetPath('quotes.js')+'?v=admin-approval-console-v2';script.onload=resolve;script.onerror=reject;document.head.append(script);});if(view==='quotes')await window.VirsapurQuotesView(panel,request,data,{hosted:isProduction});}catch{panel.textContent='The requests interface could not load.';}}
   function attachGlobalPublish(){if(!isProduction||session?.role!=="owner"||!["navigation","site","seo"].includes(view))return;const form=panel.querySelector("form");if(!form||form.querySelector("[data-publish-singleton]"))return;const button=document.createElement("button");button.type="button";button.dataset.publishSingleton="site";button.textContent="Build site-settings candidate";button.addEventListener("click",()=>publishSingleton("site"));(form.querySelector(".form-actions")||form).append(button);}
-  function render(){panel.replaceChildren();if(view==="dashboard")dashboard();else if(["stories","projects","programmes","events"].includes(view))recordsView(view);else if(view==="archiveCategories")archiveCategoriesView();else if(view==="collaborators")collaboratorsView();else if(view==="homepage")homepageView();else if(view==="heritagePlaces")heritagePlacesView();else if(view==="people")peopleView();else if(view==="testimonials")testimonialsView();else if(view==="media")mediaView();else if(view==="navigation")navigationView();else if(view==="site")siteView(false);else if(view==="seo")siteView(true);else if(view==="orders")ordersView();else if(view==="tripBookings")tripBookingsView();else if(view==="quotes")quotesView();else if(view==="contactEnquiries")contactEnquiriesView();else if(view==="preview")previewView();attachGlobalPublish();syncNav();}
+  function render(){panel.replaceChildren();if(view==="dashboard")dashboard();else if(["stories","projects","programmes","events"].includes(view))recordsView(view);else if(view==="archiveCategories")archiveCategoriesView();else if(view==="collaborators")collaboratorsView();else if(view==="homepage")homepageView();else if(view==="heritagePlaces")heritagePlacesView();else if(view==="people")peopleView();else if(view==="testimonials")testimonialsView();else if(view==="media")mediaView();else if(view==="navigation")navigationView();else if(view==="site")siteView(false);else if(view==="seo")siteView(true);else if(view==="orders")ordersView();else if(view==="tripBookings")tripBookingsView();else if(view==="quotes")quotesView();else if(view==="contactEnquiries")contactEnquiriesView();else if(view==="preview")previewView();attachPermanentDelete();attachGlobalPublish();syncNav();}
+  const permanentDeleteObserver=new MutationObserver(()=>attachPermanentDelete());
+  permanentDeleteObserver.observe(panel,{childList:true,subtree:true});
   document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>{if(window.VirsapurLocalEditor&&!window.VirsapurLocalEditor.canLeave(panel))return;view=button.dataset.view;selected=null;render();focusWorkspaceStart();}));
   document.querySelector("[data-local-publish]")?.addEventListener("click",publishLocalProduction);
   document.querySelector("[data-logout]").addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;button.textContent="Signing out…";try{await request("/api/auth-logout",{method:"POST",body:"{}"});location.replace("/admin/login/");}catch(error){button.disabled=false;button.textContent="Sign out";saveState.textContent=`Sign out failed: ${error.message}`;}});

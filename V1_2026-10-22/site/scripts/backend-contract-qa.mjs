@@ -160,6 +160,16 @@ await test('authenticated record previews render each editor content type and ne
   const localLogo=renderRecordPreview({name:'Global Shapers Community',logo:'assets/collaborators/global-shapers-community.png'},'collaborators');assert(localLogo.includes('/assets/collaborators/global-shapers-community.png'));
   const linkedLogo=renderRecordPreview({name:'Linked partner',logo:{src:'https://mock.supabase.co/logo.webp',alt:'Partner logo',derivatives:{webp1280:'https://mock.supabase.co/logo-preview.webp'}}},'collaborators');assert(linkedLogo.includes('https://mock.supabase.co/logo-preview.webp'));
 });
+await test('permanent record deletion is owner-only, audited, and blocked while live',async()=>{
+  const endpoint=await readFile(new URL('../backend/vercel-handlers/admin/content-record-delete.js',import.meta.url),'utf8');
+  const studio=await readFile(new URL('../studio/studio.js',import.meta.url),'utf8');
+  assert(endpoint.includes('requireAdmin(request, ["owner"])'));
+  assert(endpoint.includes('cms_live_snapshots'));
+  assert(endpoint.includes('reason: "permanent-delete"'));
+  assert(endpoint.includes('official_trip_bookings'));
+  assert(studio.includes('Delete permanently'));
+  assert(studio.includes('form.querySelector(".preview-link")?.remove()'));
+});
 await test('People section preview opens its styled public route and profile upload links saved media',async()=>{
   const studio=await readFile(new URL('../studio/studio.js',import.meta.url),'utf8');
   assert(studio.includes('const previewPageHref = route => isProduction ? route : `/preview${route}`'));

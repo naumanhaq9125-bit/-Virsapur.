@@ -176,6 +176,10 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .editor-form .direct-image-upload input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 12px; border: 1px solid #a79b8e; border-radius: 4px; background: #f6f0e6; color: var(--ink); font: 600 .8rem Inter,Segoe UI,sans-serif; cursor: pointer; }
 .editor-form .direct-image-upload > button { justify-self: start; }
 .editor-form .direct-image-upload [data-direct-image-status]:empty { display: none; }
+.permanent-delete-button { border-color: #b7655c; background: #fff7f5; color: #8b3028; }
+.permanent-delete-button:hover:not(:disabled) { border-color: #8b3028; background: #f8e9e6; }
+.permanent-delete-feedback { flex: 1 0 100%; margin: 2px 0 0; color: #6b5550; font-size: .78rem; line-height: 1.5; }
+.permanent-delete-button:disabled { cursor: not-allowed; opacity: .62; }
 @media (max-width: 760px) { .editor-form .specific-fields { padding: 14px; } .editor-form .direct-image-upload { padding: 15px; } .editor-form .direct-image-upload > button { width: 100%; } }
 
 /* Give record creation controls room before the editor lists on every Admin page. */
