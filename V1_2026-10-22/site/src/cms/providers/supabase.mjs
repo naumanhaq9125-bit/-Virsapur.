@@ -171,7 +171,7 @@ export function createSupabaseProvider(options = {}) {
       const current = rows[0];
       if (!current) throw Object.assign(new Error("Current record not found."), { status: 404 });
       await rest("cms_revisions", { method: "POST", body: { collection: current.collection, record_id: current.id, data: current.data, status: current.status, actor_id: actorId, reason: "pre-restore" }, headers: { Prefer: "return=minimal" } });
-      const restoredStatus = current.status === "published" ? "published" : (revision.status === "archived" ? "draft" : revision.status);
+      const restoredStatus = "draft";
       const data = { ...revision.data, status: restoredStatus };
       const restored=await rest("cms_records", { method: "PATCH", query: { collection: `eq.${current.collection}`, id: `eq.${current.id}` }, body: { data, status: restoredStatus, slug: data.slug || null, updated_at: new Date().toISOString(), updated_by: actorId }, headers: { Prefer: "return=representation" } });
       if(!Array.isArray(restored)||restored.length!==1||restored[0]?.id!==current.id||restored[0]?.status!==restoredStatus||!isDeepStrictEqual(restored[0]?.data,JSON.parse(JSON.stringify(data))))throw new Error("The database did not confirm the restored content. Reload Admin and check the current revision.");
