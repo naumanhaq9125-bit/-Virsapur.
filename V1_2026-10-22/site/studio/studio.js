@@ -117,15 +117,15 @@
     const record=(data[collection]||[]).find(item=>item.id===selected);
     const form=panel.querySelector(".editor-form");
     const actions=form?.querySelector(".form-actions");
-    if(!record||!actions||actions.querySelector("[data-permanent-delete]"))return;
+    if(!record||!actions||form.querySelector("[data-permanent-delete]")||record.status==="published")return;
     const button=document.createElement("button");button.type="button";button.className="danger permanent-delete-button";button.dataset.permanentDelete="";button.textContent="Delete permanently";
     const feedback=document.createElement("p");feedback.className="permanent-delete-feedback";feedback.dataset.permanentDeleteFeedback="";feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
     const unsaved=unsavedRecordIds.has(record.id)||form.dataset.localDirty==="true";
-    const isLive=record.status==="published";
-    button.disabled=unsaved||isLive;
+    button.disabled=unsaved;
     form.addEventListener("input",()=>{button.disabled=true;feedback.textContent="Save your changes before deleting this record.";},{once:true});
     if(unsaved)feedback.textContent="Save this record before deleting it.";
-    else if(isLive)feedback.textContent="Unpublish and promote the removal before deleting this live record.";
+    const zone=document.createElement("section");zone.className="permanent-delete-zone";zone.setAttribute("aria-label","Permanent deletion");
+    const copy=document.createElement("div");copy.className="permanent-delete-copy";copy.innerHTML="<strong>Delete this record permanently</strong><span>This removes the saved record and cannot be undone. Its revision remains in the audit history.</span>";
     button.addEventListener("click",async()=>{
       const name=record.title||record.name||record.attribution||record.id;
       if(!window.confirm(`Permanently delete “${name}”? This cannot be undone. A revision will be retained for audit.`))return;
@@ -134,7 +134,7 @@
       try{const result=await request("/api/admin/content-record-delete",{method:"DELETE",body:JSON.stringify({collection,id:record.id})});selected=null;await load();saveState.textContent=`Deleted “${name}”. ${result.message}`;}
       catch(error){feedback.textContent=`Could not delete “${name}”: ${error.message}`;saveState.textContent=feedback.textContent;button.textContent="Delete permanently";button.disabled=false;}
     });
-    actions.append(button);actions.after(feedback);
+    zone.append(copy,button,feedback);actions.after(zone);
   }
   async function completeTripRemoval(jobId){
     try{
