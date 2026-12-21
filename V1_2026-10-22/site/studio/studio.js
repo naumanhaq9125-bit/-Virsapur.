@@ -129,9 +129,10 @@
     button.addEventListener("click",async()=>{
       const name=record.title||record.name||record.attribution||record.id;
       if(!window.confirm(`Permanently delete “${name}”? This cannot be undone. A revision will be retained for audit.`))return;
-      button.disabled=true;feedback.textContent="Deleting record…";
-      try{const result=await request("/api/admin/content-record-delete",{method:"DELETE",body:JSON.stringify({collection,id:record.id})});saveState.textContent=result.message;selected=null;await load();}
-      catch(error){feedback.textContent=error.message;button.disabled=false;}
+      window.scrollTo({top:0,behavior:"smooth"});
+      button.disabled=true;button.textContent="Deleting…";feedback.textContent=`Deleting “${name}”…`;saveState.textContent=`Deleting “${name}” permanently…`;
+      try{const result=await request("/api/admin/content-record-delete",{method:"DELETE",body:JSON.stringify({collection,id:record.id})});selected=null;await load();saveState.textContent=`Deleted “${name}”. ${result.message}`;}
+      catch(error){feedback.textContent=`Could not delete “${name}”: ${error.message}`;saveState.textContent=feedback.textContent;button.textContent="Delete permanently";button.disabled=false;}
     });
     actions.append(button);actions.after(feedback);
   }

@@ -168,6 +168,8 @@ await test('permanent record deletion is owner-only, audited, and blocked while 
   assert(endpoint.includes('reason: "permanent-delete"'));
   assert(endpoint.includes('official_trip_bookings'));
   assert(studio.includes('Delete permanently'));
+  assert(studio.includes('window.scrollTo({top:0,behavior:"smooth"})'));
+  assert(studio.includes('Deleted “${name}”. ${result.message}'));
   assert(studio.includes('form.querySelector(".preview-link")?.remove()'));
 });
 await test('People section preview opens its styled public route and profile upload links saved media',async()=>{
