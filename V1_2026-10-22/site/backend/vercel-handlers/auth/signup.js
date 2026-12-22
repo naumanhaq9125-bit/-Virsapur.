@@ -1,7 +1,7 @@
 import { signUp, json, productionCmsUnavailable, requireSameOrigin, enforceRateLimit, responseWithCookies, sessionCookies } from '../../../api/_lib/http.js';
 import { createSupabaseProvider } from '../../../src/cms/providers/supabase.mjs';
 import { cmsConfig } from '../../../src/cms/config.mjs';
-import { isValidPersonName } from '../../../src/input-validation.mjs';
+import { isValidEmailAddress, isValidPersonName } from '../../../src/input-validation.mjs';
 import { readJson } from '../../hosted-members.mjs';
 
 export default { async fetch(request) {
@@ -12,7 +12,7 @@ export default { async fetch(request) {
     const input=await readJson(request,4096),fullName=String(input?.fullName||'').trim(),email=String(input?.email||'').trim().toLowerCase(),password=input?.password;
     if(!input||Object.keys(input).some(key=>!['fullName','email','password','remember'].includes(key)))return json({ok:false,error:'Only name, email and password can be submitted.'},422);
     if(fullName.length<2||fullName.length>80||!isValidPersonName(fullName))return json({ok:false,error:'Enter a valid name (2–80 characters).'},422);
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)||email.length>254)return json({ok:false,error:'Enter a valid email address.'},422);
+    if(!isValidEmailAddress(email))return json({ok:false,error:'Enter a valid email address.'},422);
     if(typeof password!=='string'||password.length<8||password.length>128||!/[A-Z]/.test(password)||!/[0-9]/.test(password))return json({ok:false,error:'Password must be 8–128 characters and include an uppercase letter and a number.'},422);
     const result=await signUp(email,password,fullName),user=result?.user;
     if(!user?.id)throw Object.assign(new Error('Signup did not return an account.'),{status:502});

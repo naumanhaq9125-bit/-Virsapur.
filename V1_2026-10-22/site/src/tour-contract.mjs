@@ -1,4 +1,5 @@
 // Shared, provider-neutral contract. No transport, pricing or publication side effects.
+import { isValidDateOnly, isValidEmailAddress, isValidOptionalPhone, isValidPersonName } from './input-validation.mjs';
 export const QUOTE_STATUSES = ['new','reviewing','quoted','confirmed','approved','declined','closed'];
 export const MAX_ITINERARY_PLACES = 40;
 export const isTour = record => record.tour?.enabled === true || record.id === 'programme-heritage-tours';
@@ -18,15 +19,16 @@ export function validateQuoteInput(input, places, {today = new Date().toISOStrin
   if(!ids.length || ids.length>MAX_ITINERARY_PLACES || new Set(ids).size!==ids.length || ids.some(id=>typeof id!=='string'||!allowed.has(id))) errors.push(`Select between 1 and ${MAX_ITINERARY_PLACES} distinct available heritage places.`);
   const requestedDate=trim(input.requestedDate,10);
   if(input.requestedDate!=null&&(typeof input.requestedDate!=='string'||input.requestedDate.length>10))errors.push('Preferred date must be a date-only value.');
-  if(requestedDate && (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)||Number.isNaN(Date.parse(requestedDate))||new Date(requestedDate).toISOString().slice(0,10)!==requestedDate||requestedDate<today))errors.push('Choose a valid preferred date today or later, or leave it open.');
+  if(requestedDate && (!isValidDateOnly(requestedDate)||requestedDate<today))errors.push('Choose a valid preferred date today or later, or leave it open.');
   const groupSize=Number(input.groupSize);
   if(!Number.isInteger(groupSize)||groupSize<1||groupSize>200)errors.push('Guest count must be a whole number from 1 to 200.');
   for(const [key,max] of Object.entries({customerName:120,email:254,phone:40,durationPreference:120,transportPreference:120,specialRequirements:1500,notes:3000}))if(input[key]!=null&&(typeof input[key]!=='string'||input[key].length>max))errors.push(`${key} exceeds the supported text limit.`);
   const value={requestedDate:requestedDate||null,groupSize,durationPreference:trim(input.durationPreference,120),heritagePlaceIds:[...ids],customerName:trim(input.customerName,120),email:trim(input.email,254),phone:trim(input.phone,40),transportPreference:trim(input.transportPreference,120),specialRequirements:trim(input.specialRequirements,1500),notes:trim(input.notes,3000)};
-  if(value.customerName.length<2)errors.push('Enter a contact name.');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email))errors.push('Enter a valid email address.');
-  if(!/^[+()\d\s.-]{7,40}$/.test(value.phone))errors.push('Enter a phone or WhatsApp number.');
+  if(value.customerName.length<2||!isValidPersonName(value.customerName))errors.push('Enter a valid contact name using letters, spaces, apostrophes, periods or hyphens.');
+  if(!isValidEmailAddress(value.email))errors.push('Enter a valid email address.');
+  if(!value.phone||!isValidOptionalPhone(value.phone))errors.push('Enter a valid phone or WhatsApp number with 7 to 15 digits.');
   if(!value.durationPreference)errors.push('Enter a duration preference.');
+  if(value.transportPreference&&!['Discuss with Virsapur','Virsapur-arranged transport','Own transport','Car','Bike','Public transport'].includes(value.transportPreference))errors.push('Choose a valid transport preference.');
   return {errors,value};
 }
 export function validateQuoteAdminPatch(input) {
@@ -39,3 +41,4 @@ export function validateQuoteAdminPatch(input) {
   if('quoteCurrency' in input){if(!/^[A-Z]{3}$/.test(input.quoteCurrency))errors.push('Use a three-letter currency code.');else value.quoteCurrency=input.quoteCurrency;}
   return {errors,value};
 }
+

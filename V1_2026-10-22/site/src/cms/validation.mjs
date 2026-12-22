@@ -21,6 +21,70 @@ export function validateHeritageComponents(record) {
   return errors;
 }
 
+const textLimits = {
+  title: 240, name: 180, attribution: 180, summary: 5000, description: 10000,
+  shortTitle: 120, slug: 160, role: 180, biography: 20000, quote: 10000,
+  author: 180, location: 300, category: 180, province: 120, district: 120,
+  alt: 300, imageAlt: 300, caption: 1000, url: 2048, sourceUrl: 2048,
+  componentSourceUrl: 2048, designationSourceUrl: 2048, imageSourceUrl: 2048,
+  imageOriginalUrl: 2048, licenseUrl: 2048, externalReference: 2048,
+  kind: 80, type: 100, format: 180, duration: 180, availability: 300,
+  audience: 500, ctaLabel: 100, editorialReason: 2000, internalNotes: 10000,
+  scheduleNotes: 3000, visualNote: 2000, cropNote: 1000, creator: 180,
+  credit: 500, license: 240, sourceAuthority: 240, sourceTitle: 500,
+  sourcePublication: 500, sourceNote: 5000, sourceMetadataNote: 5000,
+  legalStatus: 240, legalStatusNote: 3000, designationNote: 3000,
+  selectionReason: 3000, researchNote: 10000,
+  usageRestrictions: 3000, treatment: 1000, imageCredit: 500, imageLicense: 240,
+  publishedAt: 40, start: 40, end: 40, verifiedDate: 10,
+  sourceMetadataVerifiedDate: 10, dateStart: 10, dateEnd: 10
+};
+const integerLimits = {
+  sortOrder: [0, 1000000], homepageOrder: [0, 1000000], capacity: [1, 100000],
+  travelerCount: [1, 100], width: [1, 100000], height: [1, 100000],
+  bytes: [0, 1000000000], wordCount: [0, 1000000], focalX: [0, 100], focalY: [0, 100]
+};
+
+export function validateRecordFieldValues(collection, record) {
+  const errors = [];
+  for (const [field, max] of Object.entries(textLimits)) {
+    const value = record[field];
+    if (value === undefined || value === null || value === '') continue;
+    if (typeof value !== 'string') errors.push(`${record.id}: ${field} must be text.`);
+    else if (value.length > max) errors.push(`${record.id}: ${field} must be ${max} characters or fewer.`);
+  }
+  for (const [field, [min, max]] of Object.entries(integerLimits)) {
+    const value = record[field];
+    if (value === undefined || value === null || value === '') continue;
+    if (!Number.isInteger(value) || value < min || value > max) errors.push(`${record.id}: ${field} must be a whole number from ${min} to ${max}.`);
+  }
+  if (record.email !== undefined && record.email !== '' && (typeof record.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(record.email) || record.email.length > 254)) errors.push(`${record.id}: email must be a valid email address.`);
+  if (record.status !== undefined && typeof record.status !== 'string') errors.push(`${record.id}: status must be text.`);
+  if (record.featured !== undefined && typeof record.featured !== 'boolean') errors.push(`${record.id}: featured must be a checkbox value.`);
+  if (record.showOnHomepage !== undefined && typeof record.showOnHomepage !== 'boolean') errors.push(`${record.id}: showOnHomepage must be a checkbox value.`);
+  if (record.productionCleared !== undefined && typeof record.productionCleared !== 'boolean') errors.push(`${record.id}: productionCleared must be a checkbox value.`);
+  for (const field of ['verifiedDate','sourceMetadataVerifiedDate','dateStart','dateEnd']) {
+    const value = record[field];
+    if (value && (typeof value !== 'string' || !isValidDateTime(value) && !/^\d{4}-\d{2}-\d{2}$/.test(value) || /^\d{4}-\d{2}-\d{2}$/.test(value) && !isCalendarDate(value))) errors.push(`${record.id}: ${field} must be a valid calendar date.`);
+  }
+  if (collection === 'projects' && record.dates && typeof record.dates === 'object') {
+    for (const field of ['start','end']) {
+      const value = record.dates[field];
+      if (value && !isCalendarDate(value)) errors.push(`${record.id}: project ${field} must be a valid calendar date.`);
+    }
+    if (record.dates.start && record.dates.end && record.dates.end < record.dates.start) errors.push(`${record.id}: project end date must be on or after its start date.`);
+  }
+  for (const field of ['featured','showOnHomepage','productionCleared','aiAssisted','editorialReviewRequired','publicationHold','imageTemporary','demo']) {
+    if (record[field] !== undefined && typeof record[field] !== 'boolean') errors.push(`${record.id}: ${field} must be a checkbox value.`);
+  }
+  return errors;
+}
+
+function isCalendarDate(value) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+}
+
 export function validateCollection(name, value) {
   const errors = [];
   if (!Array.isArray(value)) return [`${name} must be an array.`];
@@ -32,6 +96,7 @@ export function validateCollection(name, value) {
     else if (ids.has(record.id)) errors.push(`Duplicate ID: ${record.id}`);
     else ids.add(record.id);
     if (record.demo === true) errors.push(`${record.id || "Record"}: demo records cannot enter canonical content.`);
+    errors.push(...validateRecordFieldValues(name, record));
     if (!allowedStatuses.has(record.status || "draft")) errors.push(`${record.id || "Record"}: invalid workflow state.`);
     if (record.slug) {
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(record.slug)) errors.push(`${record.title || record.id}: slug must use lowercase words and hyphens.`);

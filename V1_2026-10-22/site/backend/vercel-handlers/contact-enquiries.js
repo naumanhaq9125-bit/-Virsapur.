@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createSupabaseProvider } from '../../src/cms/providers/supabase.mjs';
 import { enforceRateLimit, handleError, json, methodNotAllowed, requireAdmin, requireMember, requireMutationProtection, requireSameOrigin } from '../../api/_lib/http.js';
+import { isValidEmailAddress, isValidPersonName } from '../../src/input-validation.mjs';
 
 const TYPES = new Set(['General','Programme or experience','Research or project','Education','Media','Partnership']);
 const STATUSES = new Set(['new','reviewing','replied','closed']);
@@ -23,13 +24,16 @@ export function createContactEnquiryHandler({ member = requireMember, admin = re
         const { user } = await member(request);
         await rateLimit(request, 'contact-enquiries', 5, 3600);
         const input = await body(request);
-        const name = clean(user.user_metadata?.full_name || user.email?.split('@')[0], 120);
+        const submittedName = clean(user.user_metadata?.full_name || '', 120);
+        const name = isValidPersonName(submittedName) ? submittedName : 'Virsapur member';
         const email = clean(user.email, 254).toLowerCase();
-        const enquiryType = clean(input?.type, 80), subject = clean(input?.subject, 120), message = clean(input?.message, 5000);
-        if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Complete your account name and email before sending an enquiry.', 422);
+        if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !['type','subject','message'].includes(key))) fail('Only enquiry type, subject and message can be submitted.', 422);
+        if (typeof input.type !== 'string' || typeof input.subject !== 'string' || typeof input.message !== 'string' || input.type.length > 80 || input.subject.length > 120 || input.message.length > 5000) fail('Check the enquiry fields and keep them within their character limits.', 422);
+        const enquiryType = clean(input.type, 80), subject = clean(input.subject, 120), message = clean(input.message, 5000);
+        if (!isValidEmailAddress(email)) fail('Your account needs a valid email address before sending an enquiry.', 422);
         if (!TYPES.has(enquiryType)) fail('Choose a valid enquiry type.', 422);
         if (subject.length < 5) fail('Enter a short subject (at least 5 characters).', 422);
-        if (!message.length) fail('Enter a message.', 422);
+        if (message.length < 10) fail('Add a little more detail (at least 10 characters).', 422);
         const now = new Date().toISOString(), id = `CE-${randomUUID()}`;
         const submitted={ id, member_user_id: user.id, name, email, enquiry_type: enquiryType, subject, message, status: 'new', created_at: now, updated_at: now };
         const saved=await provider().request('/rest/v1/contact_enquiries', { method: 'POST', body: submitted, headers: { Prefer: 'return=representation' } });

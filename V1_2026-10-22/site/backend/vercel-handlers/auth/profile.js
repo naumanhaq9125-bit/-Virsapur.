@@ -1,5 +1,5 @@
 ﻿import { handleError, json, productionCmsUnavailable, requireMember, requireSameOrigin, requestMemberEmailChange, updateMemberAuth } from '../../../api/_lib/http.js';
-import { isValidPersonName } from '../../../src/input-validation.mjs';
+import { isValidEmailAddress, isValidPersonName } from '../../../src/input-validation.mjs';
 import { provider, readJson } from '../../hosted-members.mjs';
 
 export default { async fetch(request) {
@@ -13,7 +13,7 @@ export default { async fetch(request) {
     if(keys.length!==1||!['fullName','email'].includes(keys[0]))return json({ok:false,error:'Update your name and email separately.'},422);
     if(keys[0]==='email'){
       const email=String(input.email||'').trim().toLowerCase();
-      if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return json({ok:false,error:'Enter a valid email address.'},422);
+      if(!isValidEmailAddress(email))return json({ok:false,error:'Enter a valid email address.'},422);
       if(email===String(user.email||'').toLowerCase())return json({ok:false,error:'This is already your account email.'},422);
       const updated=await requestMemberEmailChange(token,email);
       const emailChanged=String(updated.email||'').toLowerCase()===email;

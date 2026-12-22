@@ -60,14 +60,22 @@ await test('homepage and site settings require exact database confirmation',asyn
       const url=new URL(address),table=url.pathname.split('/').at(-1);
       if(table==='cms_revisions')return new Response(null,{status:204});
       if(table==='cms_singletons'&&options.method==='POST'){const body=JSON.parse(options.body);saved={key:body.key,data:body.data,status:body.status};return json([saved]);}
-      if(table==='cms_singletons')return json(saved&&url.searchParams.get('key')===`eq.${saved.key}`?[saved]:[]);
+      if(table==='cms_singletons'){const key=url.searchParams.get('key');return json(saved&&(!key||key===`eq.${saved.key}`)?[saved]:[]);}
+      if(table==='cms_records')return json([]);
       return new Response(null,{status:204});
     }});
     const value=structuredClone(name==='homepage'?content.homepage:content.site);
-    if(name==='homepage')Object.assign(value,{seo:{title:'QA homepage',description:'Homepage persistence check'},modules:[]});
+    if(name==='homepage')Object.assign(value,{seo:{title:'QA homepage',description:'Homepage persistence check'},quickDiscovery:[{id:'archive',eyebrow:'Read',title:'Archive',route:'/archives'},{id:'map',eyebrow:'Explore',title:'Map',route:'/heritage-map'}],modules:[{id:'hero',type:'hero',enabled:true},{id:'quick-discovery',type:'quickDiscovery',enabled:false},{id:'projects',type:'projects',enabled:true}],experiences:{programmeIds:['programme-b','programme-a'],featuredProgrammeId:'programme-b',categoryLabels:{'programme-b':'Walks'}},hero:{image:{src:'https://mock.supabase.co/home-hero.webp',mediaId:'home-hero'}}});
     else Object.assign(value,{name:'QA Virsapur',navigation:[{id:'home',route:'/'}]});
     await persistedProvider.save(name,value,'actor');
     assert.deepEqual(await readSavedSingleton(persistedProvider,name),value);
+    if(name==='homepage'){
+      const reloaded=(await persistedProvider.loadAll()).homepage;
+      assert.deepEqual(reloaded.quickDiscovery.map(item=>item.id),['archive','map']);
+      assert.deepEqual(reloaded.modules.map(item=>item.id),['hero','quick-discovery','projects']);
+      assert.deepEqual(reloaded.experiences.programmeIds,['programme-b','programme-a']);
+      assert.equal(reloaded.hero.image.mediaId,'home-hero');
+    }
   }
   const missing=await assert.rejects(()=>readSavedSingleton({request:async()=>[]},'homepage'),/did not confirm/);
   assert.equal(missing,undefined);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { isValidDateOnly, isValidDateTime, isValidPersonName, isValidOptionalPhone } from '../src/input-validation.mjs';
+import { isValidDateOnly, isValidDateTime, isValidEmailAddress, isValidPersonName, isValidOptionalPhone } from '../src/input-validation.mjs';
 import { validateCollection, validateForPublish } from '../src/cms/validation.mjs';
+import { validateQuoteInput } from '../src/tour-contract.mjs';
 
 const checks = [];
 const check = (name, run) => { run(); checks.push(name); };
@@ -40,6 +41,25 @@ check('optional booking phone numbers require 7 to 15 digits and accept internat
   assert.equal(isValidOptionalPhone('+9230012345678901'), false);
 });
 
+check('email validation rejects malformed domains and whitespace', () => {
+  assert.equal(isValidEmailAddress('visitor@example.com'), true);
+  assert.equal(isValidEmailAddress('name+heritage@example.co.uk'), true);
+  assert.equal(isValidEmailAddress('visitor@-example.com'), false);
+  assert.equal(isValidEmailAddress('visitor@example'), false);
+  assert.equal(isValidEmailAddress('visitor @example.com'), false);
+  assert.equal(isValidEmailAddress('visitor@example..com'), false);
+});
+
+check('custom quote validation checks contact identity, phone digits and transport choice', () => {
+  const place = { id: 'place-one', status: 'published', recordType: 'place', heritageDomain: 'cultural-tangible' };
+  const input = { requestedDate: '', groupSize: 2, durationPreference: 'Two days', heritagePlaceIds: ['place-one'], customerName: 'Amina Khan', email: 'amina@example.com', phone: '+92 (300) 123-4567', transportPreference: 'Own transport' };
+  assert.deepEqual(validateQuoteInput(input, [place]).errors, []);
+  assert.match(validateQuoteInput({ ...input, phone: '123' }, [place]).errors.join(' '), /7 to 15 digits/);
+  assert.match(validateQuoteInput({ ...input, customerName: '12345' }, [place]).errors.join(' '), /valid contact name/);
+  assert.match(validateQuoteInput({ ...input, email: 'visitor@example' }, [place]).errors.join(' '), /valid email/);
+  assert.match(validateQuoteInput({ ...input, transportPreference: 'free helicopter' }, [place]).errors.join(' '), /transport preference/);
+});
+
 check('official trip content blocks invalid state, date and reversed schedule', () => {
   const base = { id: 'qa-trip', scheduleType: 'heritage-trip', registrationState: 'open', start: '2026-11-25T10:00', end: '2026-11-26T10:00', capacity: 12, officialTrip: {} };
   assert.deepEqual(validateCollection('events', [{ ...base, start: '2026-02-31T10:00' }]).some(error => error.includes('start must be a valid date and time')), true);
@@ -57,6 +77,14 @@ check('basic editorial records can publish without manually filling SEO or optio
   assert.match(validateForPublish('archiveCategories',basic).join(' '),/cover image/i);
   assert.match(validateForPublish('stories',basic).join(' '),/category/i);
   assert.match(validateForPublish('programmes',{...basic,featuredImage:{src:'assets/example.webp'}}).join(' '),/alt text/i);
+});
+
+check('CMS database writes reject mistyped numbers, checkbox values, and project date ranges', () => {
+  const common={id:'qa-field-validation',title:'Field validation',slug:'field-validation',summary:'Testing record fields.',status:'draft'};
+  assert.match(validateCollection('projects',[{...common,dates:{start:'2026-12-20',end:'2026-12-19'}}]).join(' '),/end date must be on or after/i);
+  assert.match(validateCollection('events',[{...common,scheduleType:'heritage-trip',capacity:1.5}]).join(' '),/whole number/);
+  assert.match(validateCollection('stories',[{...common,featured:'yes'}]).join(' '),/checkbox value/);
+  assert.deepEqual(validateCollection('projects',[{...common,dates:{start:'2026-12-20',end:'2026-12-22'},featured:false}]),[]);
 });
 
 console.log(JSON.stringify({ ok: true, checks: checks.length, passed: checks }, null, 2));
