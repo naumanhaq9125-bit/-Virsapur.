@@ -29,8 +29,8 @@ assert(js.includes('Select Save homepage to keep this order.'),'The UI explains 
 assert(css.includes('.sidebar nav button:focus-visible')&&css.includes('@media(max-width:760px){.sidebar nav'),'Sidebar has keyboard focus styling and a mobile layout');
 assert(js.includes('class="record-flag-options" role="group" aria-label="Collaborator visibility"')&&css.includes('.record-flag-options input[type="checkbox"]'),'Collaborator visibility checkboxes share an aligned, responsive control group');
 assert.match(js,/function announce\(message,kind="success"\)/,'Studio exposes a shared accessible action-feedback helper');
-assert.match(js,/announce\(`Saving \$\{label\}…`,`pending`\)|announce\(`Saving \$\{label\}…`,"pending"\)/,'Save actions announce that work is in progress');
-assert.match(js,/could not be saved: \$\{error\.message\}/,'Save failures announce a useful error instead of a silent rerender');
+assert.match(js,/announce\("Saving "\+label\+.*"pending"\)/,'Save actions announce that work is in progress');
+assert(js.includes('could not be saved: "+error.message'),'Save failures announce a useful error instead of a silent rerender');
 assert(css.includes('.workspace .module-row>input[type="checkbox"]{justify-self:center;align-self:center}')&&css.includes('.workspace .field-grid label:has(input[type="checkbox"])'),'Standalone and labelled admin checkboxes are aligned consistently');
 
 console.log(`Admin navigation and homepage ordering contract checks passed (${destinations.length} sidebar destinations; all homepage move controls, order capture and save wiring).`);
