@@ -24,6 +24,13 @@
   const unsavedRecordIds = new Set();
   const showBackupTools = false;
 
+  // Persistent, accessible feedback survives panel rerenders after an action.
+  function announce(message,kind="success"){
+    if(!saveState)return;
+    saveState.textContent=String(message||"");
+    saveState.dataset.feedback=kind;
+  }
+
   const esc = value => String(value ?? "").replace(/[&<>\"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[char]);
   const previewRecordAction = (collection,item,route,label) => unsavedRecordIds.has(item.id) ? `<span class="preview-link preview-link--disabled" aria-disabled="true" title="Save this ${esc(label)} before previewing">Save ${esc(label)} to preview</span>` : `<a class="button-link preview-link" href="${previewRecordHref(collection,item,route)}" target="_blank" rel="noopener">Preview ${esc(label)} ↗</a>`;
   const slugify = value => String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -83,9 +90,10 @@
   }
   async function save(name, value){
     window.scrollTo({top:0,behavior:"smooth"});
-    saveState.textContent=isProduction?"Saving draft...":"Saving trip...";
+    const label=({homepage:"homepage",site:"site settings",seo:"SEO settings",events:"trip schedule",archiveCategories:"archive categories",heritagePlaces:"heritage places",people:"people",testimonials:"testimonials",collaborators:"collaborators",programmes:"programmes",projects:"projects",stories:"stories"})[name]||name;
+    announce(`Saving ${label}…`,"pending");
     try{const result=await request(isProduction?"/api/content":`/api/content/${name}`,{method:"PUT",body:JSON.stringify(isProduction?{name,value}:value)});data[name]=result.value||value;if(isProduction)saveState.textContent="Saved successfully · public site unchanged";else monitorPreviewBuild();return true;}
-    catch(error){saveState.textContent="Save blocked";alert(error.message);return false;}
+    catch(error){announce(`${label[0].toUpperCase()+label.slice(1)} could not be saved: ${error.message}`,"error");return false;}
   }
   async function publishLocalProduction(){
     if(isProduction)return false;

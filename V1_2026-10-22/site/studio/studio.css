@@ -183,9 +183,13 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .permanent-delete-copy strong { color: #733c35; font-size: .82rem; }
 .permanent-delete-copy span { color: #6b696d; font-size: .76rem; line-height: 1.45; }
 .permanent-delete-feedback { grid-column: 1 / -1; margin: 0; color: #6b5550; font-size: .78rem; line-height: 1.5; }
+.preview-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.preview-tools > button { flex: 0 0 auto; }
+.preview-tools > span { display: inline-flex; align-items: center; min-height: 40px; margin-left: 4px; color: #6b696d; font-size: .8rem; line-height: 1.35; }
 .permanent-delete-button:disabled { cursor: not-allowed; opacity: .62; }
 @media (max-width: 760px) { .editor-form .specific-fields { padding: 14px; } .editor-form .direct-image-upload { padding: 15px; } .editor-form .direct-image-upload > button { width: 100%; } }
 @media (max-width: 520px) { .permanent-delete-zone { grid-template-columns: minmax(0, 1fr); padding: 14px; } .permanent-delete-button { width: 100%; } }
+@media (max-width: 520px) { .preview-tools { gap: 8px; } .preview-tools > span { flex-basis: 100%; min-height: 0; margin: 2px 0 0; } }
 
 /* Give record creation controls room before the editor lists on every Admin page. */
 .workspace>section>.toolbar{margin-bottom:20px;column-gap:16px;row-gap:12px}
@@ -364,6 +368,13 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .workspace label.local-record-checkbox:has(>input[type="checkbox"]){display:grid!important;place-items:center;align-self:stretch;min-height:56px;margin:0;padding:0 12px}
 .workspace .local-record-checkbox input[type="checkbox"]{margin:0}
 .workspace .local-check{align-items:center}
+.workspace .module-row>input[type="checkbox"]{justify-self:center;align-self:center}
+.workspace .field-grid label:has(input[type="checkbox"]),.workspace .plain-form label:has(input[type="checkbox"]){display:flex;align-items:center;gap:10px;min-height:30px;line-height:1.4}
+.workspace .field-grid label:has(input[type="checkbox"])>input[type="checkbox"],.workspace .plain-form label:has(input[type="checkbox"])>input[type="checkbox"]{order:-1}
+.workspace [data-save-state][data-feedback="pending"]{color:#805d16;font-weight:600}
+.workspace [data-save-state][data-feedback="success"]{color:#35634a;font-weight:600}
+.workspace [data-save-state][data-feedback="error"]{color:#9d3d33;font-weight:600}
+.workspace .record-flag-options,.workspace .category-choices>div{align-items:center}
 
 /* Navigation uses two direct form actions; Site Settings and SEO use .form-actions. */
 .editor-form:has(.module-row[data-nav])>button.primary{margin-right:12px}
