@@ -2,7 +2,7 @@ import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { cmsConfig } from '../src/cms/config.mjs';
 import { createSupabaseProvider } from '../src/cms/providers/supabase.mjs';
-import { isValidDateOnly, isValidPersonName } from '../src/input-validation.mjs';
+import { isValidDateOnly, isValidPersonName, isValidOptionalPhone } from '../src/input-validation.mjs';
 import { eligibleTourPlace, MAX_ITINERARY_PLACES } from '../src/tour-contract.mjs';
 import { json, methodNotAllowed, requireSameOrigin, requireMutationProtection, enforceRateLimit, requireMember, requireAdmin } from '../api/_lib/http.js';
 
@@ -195,7 +195,8 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         const auth=await member(request);await rateLimit(request,'trip-bookings-create',8,3600);const input=await readJson(request,4096);if(!input||Object.keys(input).some(key=>!['tripId','fullName','email','phone','seats','bookingAction'].includes(key)))throw error('Only reservation details can be submitted.',422);
         if(input.bookingAction!==undefined&&!['request','pay'].includes(input.bookingAction))throw error('Choose Request to book or Pay & book.',422);
         const tripId=String(input.tripId||''),profile=await profileFor(cms,auth.user),fullName=String(input.fullName||profile?.full_name||auth.user.user_metadata?.full_name||'').trim(),email=String(auth.user.email||'').trim().toLowerCase(),phone=typeof input.phone==='string'?input.phone.trim():'',seats=input.seats;
-        if(!validId(tripId)||fullName.length<2||fullName.length>80||!isValidPersonName(fullName)||!emailValid(email)||phone.length>40||!/^[+()\d\s.-]*$/.test(phone)||!Number.isInteger(seats)||seats<1||seats>10)throw error('Check your account name, phone number and number of seats.',422);
+        if(!validId(tripId)||fullName.length<2||fullName.length>80||!isValidPersonName(fullName)||!emailValid(email)||!Number.isInteger(seats)||seats<1||seats>10)throw error('Check your account name and number of seats.',422);
+        if(!isValidOptionalPhone(phone))throw error('Enter a valid phone number with 7 to 15 digits, or leave it blank.',422);
         const trip=await liveTrip(cms,tripId);if(trip.registrationState!=='open'||Date.parse(trip.end)<Date.now())throw error('Reservations are closed for this trip.',409);await reconcileDueHolds(cms,tripId);
         const pay=input.bookingAction==='pay';if(pay&&!safepayReady())throw error('Online payment is not configured. Choose Request to book instead.',409);
         const amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toLowerCase();if(pay&&(!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-6||amount>999999.99||currency!=='pkr'))throw error('The admin has not set a valid PKR seat price for this trip.',409);

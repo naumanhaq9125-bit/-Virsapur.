@@ -14,6 +14,15 @@ for (const form of document.querySelectorAll('[data-official-trip-booking]')) {
   const payButton = form.querySelector('[data-booking-action="pay"]');
   const actionButtons = [requestButton,payButton].filter(Boolean);
   const select = form.elements.seats;
+  const phoneInput = form.elements.phone;
+  const validatePhone = () => {
+    const value=phoneInput.value.trim(),digits=value.replace(/\D/g,'').replace(/^00/,'');
+    const valid=!value||(/^(?:\+|00)?[0-9\s().-]+$/.test(value)&&digits.length>=7&&digits.length<=15);
+    phoneInput.setCustomValidity(valid?'':'Enter 7 to 15 digits, with an optional + country code, or leave this blank.');
+    return valid;
+  };
+  phoneInput.addEventListener('input',validatePhone);
+  phoneInput.addEventListener('blur',validatePhone);
   let checkoutEnabled=false,seatPrice=null,currency='PKR';
   const showTotal=()=>{
     if(!totalNote||!checkoutEnabled||seatPrice===null)return;
@@ -88,6 +97,7 @@ for (const form of document.querySelectorAll('[data-official-trip-booking]')) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const bookingAction=event.submitter?.dataset.bookingAction||'request';
+    validatePhone();
     if (!form.reportValidity()) return;
     status.textContent = bookingAction==='pay'?'Opening secure Safepay checkout…':'Sending your booking request…';
     actionButtons.forEach(button=>button.disabled=true);

@@ -33,9 +33,10 @@ const fetcher=async(input,options={})=>{
   throw new Error(`Unexpected QA request: ${method} ${path}`);
 };
 const handlers=createHostedMemberHandlers({env,fetcher,safepayClient:fakeSafepay,member:async()=>({user:{id:'qa-user',email:'qa@example.com'}}),rateLimit:async()=>{}});
-const request=new Request('https://virsapur.example/api/trip-bookings',{method:'POST',headers:{origin:'https://virsapur.example','content-type':'application/json'},body:JSON.stringify({tripId:trip.id,fullName:'QA Member',phone:'',seats:1,bookingAction:'pay'})});
+const invalidPhone=await handlers.tripBooking(new Request('https://virsapur.example/api/trip-bookings',{method:'POST',headers:{origin:'https://virsapur.example','content-type':'application/json'},body:JSON.stringify({tripId:trip.id,fullName:'QA Member',phone:'123',seats:1,bookingAction:'pay'})}));assert.equal(invalidPhone.status,422);assert.equal(row,null);
+const request=new Request('https://virsapur.example/api/trip-bookings',{method:'POST',headers:{origin:'https://virsapur.example','content-type':'application/json'},body:JSON.stringify({tripId:trip.id,fullName:'QA Member',phone:'+92 (300) 123-4567',seats:1,bookingAction:'pay'})});
 const checkout=await handlers.tripBooking(request),checkoutData=await checkout.json();
-assert.equal(checkout.status,201);assert.equal(checkoutData.checkoutUrl.startsWith('https://checkout.example/track_'),true);assert.equal(row.full_name,'QA Member');assert.equal(row.payment_amount,5000);assert.equal(row.payment_currency,'PKR');assert.ok(row.safepay_tracker_id);
+assert.equal(checkout.status,201);assert.equal(checkoutData.checkoutUrl.startsWith('https://checkout.example/track_'),true);assert.equal(row.full_name,'QA Member');assert.equal(row.phone,'+92 (300) 123-4567');assert.equal(row.payment_amount,5000);assert.equal(row.payment_currency,'PKR');assert.ok(row.safepay_tracker_id);
 const event=JSON.stringify({token:`evt_${randomUUID()}`,type:'payment.succeeded',merchant_api_key:env.SAFEPAY_API_KEY,data:{tracker:row.safepay_tracker_id,amount:5000,currency:'PKR',metadata:{order_id:row.id}}});
 const signature=createHmac('sha512',webhookSecret).update(event).digest('hex');
 const invalid=await handlers.safepayWebhook(new Request('https://virsapur.example/api/safepay/webhook',{method:'POST',headers:{'x-sfpy-signature':'0'.repeat(128)},body:event}));assert.equal(invalid.status,400);
@@ -43,4 +44,4 @@ const webhook=await handlers.safepayWebhook(new Request('https://virsapur.exampl
 const paidBookingConfirmed=row.status==='confirmed'&&row.payment_status==='paid';
 currentTrackerState='TRACKER_STARTED';row.status='pending_payment';row.payment_status='checkout_pending';row.hold_expires_at=new Date(Date.now()-1000).toISOString();
 const memberBookings=await handlers.memberBookings(new Request('https://virsapur.example/api/member/trip-bookings',{headers:{accept:'application/json'}}));assert.equal(memberBookings.status,200);assert.equal(row.status,'cancelled');assert.equal(row.payment_status,'expired');assert.equal(reconciliations,2);
-console.log(JSON.stringify({ok:true,checks:18,checkout:'created',webhookSignature:'verified',paidBooking:paidBookingConfirmed?'confirmed':'failed',expiredHold:'released after Safepay tracker check',syntheticOnly:true},null,2));
+console.log(JSON.stringify({ok:true,checks:19,checkout:'created',webhookSignature:'verified',phoneValidation:'invalid rejected; international format accepted',paidBooking:paidBookingConfirmed?'confirmed':'failed',expiredHold:'released after Safepay tracker check',syntheticOnly:true},null,2));

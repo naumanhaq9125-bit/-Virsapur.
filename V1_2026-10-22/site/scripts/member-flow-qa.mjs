@@ -123,7 +123,8 @@ try{
   assert.equal(quoteStatus.response.status,200);assert.equal(quoteStatus.data.item.status,'reviewing');pass();
 
   const seats=Number(tripRecord.capacity);
-  const reserve=seatCount=>call('/api/trip-bookings',{method:'POST',body:{tripId:tripRecord.id,fullName:'Virsapur QA Member',email:signupInput.email,phone:'+923001234567',seats:seatCount,bookingAction:'request'},cookie});
+  const reserve=(seatCount,phone='+923001234567')=>call('/api/trip-bookings',{method:'POST',body:{tripId:tripRecord.id,fullName:'Virsapur QA Member',email:signupInput.email,phone,seats:seatCount,bookingAction:'request'},cookie});
+  const invalidPhone=await reserve(1,'123');assert.equal(invalidPhone.response.status,422);assert.match(invalidPhone.data.error,/valid phone number with 7 to 15 digits/i);pass();
   const first=await reserve(Math.min(10,seats));assert.equal(first.response.status,201);pass();
   let remaining=await call(`/api/trip-bookings?tripId=${encodeURIComponent(tripRecord.id)}`);
   const rest=seats-Math.min(10,seats);

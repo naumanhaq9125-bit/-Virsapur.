@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isValidDateOnly, isValidDateTime, isValidPersonName } from '../src/input-validation.mjs';
+import { isValidDateOnly, isValidDateTime, isValidPersonName, isValidOptionalPhone } from '../src/input-validation.mjs';
 import { validateCollection, validateForPublish } from '../src/cms/validation.mjs';
 
 const checks = [];
@@ -26,6 +26,18 @@ check('account names allow international letters and reject punctuation-only nam
   assert.equal(isValidPersonName('محمد علی'), true);
   assert.equal(isValidPersonName('---'), false);
   assert.equal(isValidPersonName('Name<script>'), false);
+});
+
+check('optional booking phone numbers require 7 to 15 digits and accept international formatting', () => {
+  assert.equal(isValidOptionalPhone(''), true);
+  assert.equal(isValidOptionalPhone('   '), true);
+  assert.equal(isValidOptionalPhone('+92 (300) 123-4567'), true);
+  assert.equal(isValidOptionalPhone('0300.123.4567'), true);
+  assert.equal(isValidOptionalPhone('0092 300 1234567'), true);
+  assert.equal(isValidOptionalPhone('123'), false);
+  assert.equal(isValidOptionalPhone('+++++++++'), false);
+  assert.equal(isValidOptionalPhone('+92 300 CALL ME'), false);
+  assert.equal(isValidOptionalPhone('+9230012345678901'), false);
 });
 
 check('official trip content blocks invalid state, date and reversed schedule', () => {

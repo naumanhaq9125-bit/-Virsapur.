@@ -1253,6 +1253,7 @@ body[data-route="/heritage-map"] .map-section-full .map-stage{height:auto;min-he
 .official-trip-booking form{display:grid;gap:15px;margin-top:17px}
 .official-trip-booking-fields{display:grid;gap:13px}
 .official-trip-booking form label{display:grid;gap:7px;font:600 12px/1.4 var(--sans);color:var(--ink)}
+.official-trip-booking form label>small{color:var(--stone);font-size:11px;font-weight:400;line-height:1.5}
 .official-trip-booking form label,.official-trip-confirmation{min-width:0}
 .official-trip-booking .booking-field-name{display:flex;align-items:baseline;gap:6px}
 .official-trip-booking .booking-field-name small{color:var(--stone);font-size:11px;font-weight:400}

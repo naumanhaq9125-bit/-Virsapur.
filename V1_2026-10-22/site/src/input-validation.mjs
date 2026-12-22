@@ -17,3 +17,13 @@ export function isValidDateTime(value) {
 export function isValidPersonName(value) {
   return typeof value === 'string' && PERSON_NAME.test(value.trim());
 }
+
+export function isValidOptionalPhone(value) {
+  if (typeof value !== 'string') return false;
+  const phone = value.trim();
+  if (!phone) return true;
+  if (phone.length > 40 || !/^(?:\+|00)?[0-9\s().-]+$/.test(phone)) return false;
+  let digits = phone.replace(/\D/g, '');
+  if (phone.startsWith('00')) digits = digits.slice(2);
+  return digits.length >= 7 && digits.length <= 15;
+}

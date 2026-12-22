@@ -13,7 +13,7 @@ import {createMemberAuthStore} from './member-auth-store.mjs';
 import {createTripBookingStore} from './trip-booking-store.mjs';
 import {createBookingMailer} from './booking-mailer.mjs';
 import {validateContentInput} from '../src/cms/validation.mjs';
-import {isValidDateOnly,isValidPersonName} from '../src/input-validation.mjs';
+import {isValidDateOnly,isValidPersonName,isValidOptionalPhone} from '../src/input-validation.mjs';
 import Safepay from '@sfpy/node-core';
 
 const root = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(/^\/(.:)/, "$1"));
@@ -196,7 +196,8 @@ const server=createServer(async(req,res)=>{
       const bookingAction=String(input.bookingAction||'request');
       if(!['request','pay'].includes(bookingAction))return json(res,422,{ok:false,error:'Choose Request to book or Pay & book.'});
       const tripId=String(input.tripId||''),fullName=String(account.fullName||input.fullName||'').trim(),email=String(account.email||'').trim().toLowerCase(),phone=typeof input.phone==='string'?input.phone.trim():'',seats=input.seats;
-      if(!/^[a-zA-Z0-9][a-zA-Z0-9 _.-]{0,159}$/.test(tripId)||fullName.length<2||fullName.length>80||!isValidPersonName(fullName)||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)||email.length>254||phone.length>40||! /^[+()\d\s.-]*$/.test(phone)||!Number.isInteger(seats)||seats<1||seats>10)return json(res,422,{ok:false,error:'Check your account name, phone number and number of seats.'});
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9 _.-]{0,159}$/.test(tripId)||fullName.length<2||fullName.length>80||!isValidPersonName(fullName)||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)||email.length>254||!Number.isInteger(seats)||seats<1||seats>10)return json(res,422,{ok:false,error:'Check your account name and number of seats.'});
+      if(!isValidOptionalPhone(phone))return json(res,422,{ok:false,error:'Enter a valid phone number with 7 to 15 digits, or leave it blank.'});
       const events=JSON.parse(await readFile(safeContentPath('events'),'utf8'));
       const trip=events.find(item=>item.id===tripId&&item.status==='published'&&item.scheduleType==='heritage-trip');
       if(!trip||trip.registrationState!=='open'||!Number.isFinite(Date.parse(trip.end))||Date.parse(trip.end)<Date.now())return json(res,409,{ok:false,error:'Reservations are closed for this trip.'});
