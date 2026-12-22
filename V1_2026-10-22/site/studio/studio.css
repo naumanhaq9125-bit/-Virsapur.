@@ -476,3 +476,4 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 @media(max-width:1100px){.media-library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.media-library-intro,.media-upload-form,.media-library-filters{grid-template-columns:1fr}.media-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-upload-actions{grid-column:auto}.media-section-heading{align-items:flex-start;flex-direction:column;gap:6px}}
 @media(max-width:420px){.media-library-grid,.media-metadata-grid{grid-template-columns:1fr}.media-upload-actions{align-items:stretch;flex-direction:column}.media-upload-actions button{width:100%}.media-pagination button{flex:1}}
+.sidebar nav[aria-busy="true"] button{opacity:.58;cursor:wait}
