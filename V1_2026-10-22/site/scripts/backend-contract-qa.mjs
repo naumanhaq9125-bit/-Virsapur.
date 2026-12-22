@@ -161,12 +161,18 @@ await test('authenticated record previews render each editor content type and ne
   const story=renderRecordPreview({title:'Draft story',summary:'Story summary',featuredImage:image,body:[{type:'image',image,caption:'Detail view'}]},'stories');
   assert(story.includes('Draft story')&&story.includes('Draft building')&&story.includes('Detail view'));
   const category=renderRecordPreview({title:'Draft category',summary:'Category summary',description:'Category detail'},'archiveCategories');assert(category.includes('Category detail'));
+  const project=renderRecordPreview({title:'Draft project',summary:'Project overview',featuredImage:image,body:[{type:'heading',text:'Project detail'}]},'projects');assert(project.includes('Project case study')&&project.includes('Project overview')&&project.includes('Project detail')&&project.includes('draft.webp'));
+  const programme=renderRecordPreview({title:'Draft programme',summary:'Programme overview',kind:'Learning programme',featuredImage:image},'programmes');assert(programme.includes('Learning programme')&&programme.includes('Programme overview')&&programme.includes('draft.webp'));
+  const event=renderRecordPreview({title:'Draft event',start:'2026-12-23',end:'2026-12-24',location:'Lahore'},'events');assert(event.includes('Scheduled activity')&&event.includes('2026-12-23')&&event.includes('Lahore'));
   const person=renderRecordPreview({name:'Draft person',role:'Researcher',biography:'Profile biography',image},'people');assert(person.includes('Draft person')&&person.includes('Profile biography')&&person.includes('draft.webp'));
   const quote=renderRecordPreview({quote:'Visitor quote',attribution:'Ayesha',role:'Participant',image},'testimonials');assert(quote.includes('Visitor quote')&&quote.includes('Ayesha')&&quote.includes('Participant'));
   const place=renderRecordPreview({title:'Draft place',components:[{name:'Main gate',latitude:31,longitude:74,image}]},'heritagePlaces');assert(place.includes('Main gate')&&place.includes('31, 74')&&place.includes('draft.webp'));
   const collaborator=renderRecordPreview({name:'Partner',logo:image.src,url:'https://partner.example.invalid'},'collaborators');assert(collaborator.includes('Partner')&&collaborator.includes('draft.webp'));
   const localLogo=renderRecordPreview({name:'Global Shapers Community',logo:'assets/collaborators/global-shapers-community.png'},'collaborators');assert(localLogo.includes('/assets/collaborators/global-shapers-community.png'));
   const linkedLogo=renderRecordPreview({name:'Linked partner',logo:{src:'https://mock.supabase.co/logo.webp',alt:'Partner logo',derivatives:{webp1280:'https://mock.supabase.co/logo-preview.webp'}}},'collaborators');assert(linkedLogo.includes('https://mock.supabase.co/logo-preview.webp'));
+  const handler=await readFile(new URL('../backend/vercel-handlers/preview.js',import.meta.url),'utf8');
+  assert(handler.includes('<style>${previewStyles}</style>')&&handler.includes('class="preview-toolbar"')&&handler.includes('Not published'));
+  assert(handler.includes('@media(max-width:700px)')&&handler.includes('class="authenticated-preview"'));
 });
 await test('permanent record deletion is owner-only, audited, and blocked while live',async()=>{
   const endpoint=await readFile(new URL('../backend/vercel-handlers/admin/content-record-delete.js',import.meta.url),'utf8');
