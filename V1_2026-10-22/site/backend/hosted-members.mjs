@@ -49,6 +49,13 @@ async function profileFor(cms,user){
 const publicMember=(user,profile)=>({id:user.id,fullName:profile?.full_name||user.user_metadata?.full_name||user.user_metadata?.name||'',email:user.email||'',createdAt:profile?.created_at||user.created_at});
 
 function cleanTrip(input,existing,allowedPlaceIds){
+  if(existing?.status==='completed'){
+    const {adminRequest,...submitted}=input||{};
+    if(isDeepStrictEqual(submitted,existing))return existing;
+    const core=value=>{const copy={...value};delete copy.adminRequest;delete copy.status;delete copy.completedAt;delete copy.updatedAt;return copy;};
+    const reopening=!Object.hasOwn(submitted,'status')&&!Object.hasOwn(submitted,'completedAt')&&isDeepStrictEqual(core(submitted),core(existing));
+    if(!reopening)return null;
+  }
   if(!input||typeof input!=='object'||!validId(input.id)||typeof input.tripName!=='string'||input.tripName.trim().length<1||input.tripName.trim().length>100||typeof input.startingLocation!=='string'||!input.startingLocation.trim()||input.startingLocation.length>120)return null;
   if(!isValidDateOnly(input.startDate)||!isValidDateOnly(input.endDate)||input.endDate<input.startDate)return null;
   if(!Number.isInteger(Number(input.travelerCount))||Number(input.travelerCount)<1||Number(input.travelerCount)>100)return null;

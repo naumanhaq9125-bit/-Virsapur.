@@ -4,6 +4,7 @@ import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 
 import { basename, extname, join, normalize, resolve, relative, isAbsolute } from "node:path";
 import { createRequire } from "node:module";
 import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { prepareHeritageRecords } from "../src/heritage-spatial.mjs";
 import {validateHeritageIds} from "../src/heritage-relations.mjs";
 import {loadHeritageContext} from "../src/heritage-context.mjs";
@@ -308,6 +309,13 @@ const server=createServer(async(req,res)=>{
         if(trip.createdAt!==undefined&&(typeof trip.createdAt!=='string'||!Number.isFinite(Date.parse(trip.createdAt))))return null;
         const now=new Date().toISOString();
         const existing=memberAuthStore.getMemberTrips(account.id).find(item=>item.id===trip.id);
+        if(existing?.status==='completed'){
+          const {adminRequest,...submitted}=trip;
+          if(isDeepStrictEqual(submitted,existing))return existing;
+          const core=value=>{const copy={...value};delete copy.adminRequest;delete copy.status;delete copy.completedAt;delete copy.updatedAt;return copy;};
+          const reopening=!Object.hasOwn(submitted,'status')&&!Object.hasOwn(submitted,'completedAt')&&isDeepStrictEqual(core(submitted),core(existing));
+          if(!reopening)return null;
+        }
         return {id:trip.id,tripName:trip.tripName.trim(),startingLocation:trip.startingLocation.trim(),startDate:trip.startDate,endDate:trip.endDate,travelerGroup:trip.travelerGroup,travelerCount:Number(trip.travelerCount),transportation:trip.transportation,tripType:trip.tripType,budget:trip.budget===null||trip.budget===''?null:Number(trip.budget),travelPace:trip.travelPace,destinations:trip.destinations.map(item=>({id:item.id,day:Number(item.day)})),...(trip.status==='completed'?{status:'completed',completedAt:typeof trip.completedAt==='string'?new Date(trip.completedAt).toISOString():now}:{}),createdAt:existing?.createdAt||trip.createdAt||now,updatedAt:now};
       };
       const trips=incoming.map(cleanTrip);

@@ -236,6 +236,19 @@ await test('hidden backup controls stay owner-only and both hosted endpoints enf
   assert(studio.includes('href="/api/export" download')&&studio.includes('request("/api/import"')&&studio.includes('25_000_000')&&studio.includes('4_000_000'));
   assert(css.includes('.backup-tool-card{display:grid')&&css.includes('.backup-tools-content{display:grid'));
 });
+await test('completed tour history is view-only until the member reopens it',async()=>{
+  const [tripUi,builder,hosted,local]=await Promise.all([
+    readFile(new URL('../components/profile-trips.js',import.meta.url),'utf8'),
+    readFile(new URL('../src/site-builder.mjs',import.meta.url),'utf8'),
+    readFile(new URL('../backend/hosted-members.mjs',import.meta.url),'utf8'),
+    readFile(new URL('../studio/server.mjs',import.meta.url),'utf8')
+  ]);
+  assert(tripUi.includes("const editAction=completed?'':")&&tripUi.includes('trip.status==="completed"?"":`<a class="button secondary"'));
+  assert(tripUi.includes("if(original?.status==='completed')")&&tripUi.includes('planner.dataset.tripViewUrl'));
+  assert(builder.includes('data-trip-view-url="${href(route,"/profile/trips/view")}"')&&builder.includes('member-trip-links-v3'));
+  assert(hosted.includes("if(existing?.status==='completed')")&&hosted.includes('if(!reopening)return null;'));
+  assert(local.includes("if(existing?.status==='completed')")&&local.includes('if(!reopening)return null;'));
+});
 
 const req=(method='POST',body={},path='/api/custom-tour-quotes',headers={})=>new Request('https://virsapur.test'+path,{method,headers:{origin:'https://virsapur.test','content-type':'application/json',...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
 const valid={heritagePlaceIds:['place-1'],groupSize:4,customerName:'Example Visitor',email:'visitor@example.invalid',phone:'+92 300 1234567',durationPreference:'One day'};

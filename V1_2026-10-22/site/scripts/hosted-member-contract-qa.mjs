@@ -84,6 +84,14 @@ const start=new Date(Date.now()+40*86400000).toISOString().slice(0,10),end=new D
 const trip={id:'qa-hosted-trip-01',tripName:'Hosted QA itinerary',startingLocation:'Lahore',startDate:start,endDate:end,travelerGroup:'Solo',travelerCount:1,transportation:'Car',tripType:'Solo',budget:null,travelPace:'Relaxed',destinations:[{id:place.id,day:1}]};
 await check('reject invalid trip dates',handlers.trips(request('/api/member/trips','POST',{trip:{...trip,startDate:'2026-02-30'}})),r=>r.status===422);checks++;
 await check('save hosted trip',handlers.trips(request('/api/member/trips','POST',{trip})),(r,d)=>r.ok&&d.items.some(item=>item.id===trip.id));checks++;
+const completedInput={...trip,id:'qa-hosted-completed-trip',status:'completed',completedAt:new Date().toISOString()};
+await check('save a completed itinerary',handlers.trips(request('/api/member/trips','POST',{trip:completedInput})),(r,d)=>r.ok&&d.items.some(item=>item.id===completedInput.id&&item.status==='completed'));checks++;
+const storedCompleted=structuredClone(state.trips.find(row=>row.trip_id===completedInput.id).trip_data);
+await check('completed itinerary accepts an unchanged account save',handlers.trips(request('/api/member/trips','POST',{trip:{...storedCompleted,adminRequest:null}})),(r,d)=>r.ok&&d.items.some(item=>item.id===completedInput.id&&item.status==='completed'));checks++;
+await check('completed itinerary rejects edits',handlers.trips(request('/api/member/trips','POST',{trip:{...storedCompleted,tripName:'Changed completed itinerary',adminRequest:null}})),r=>r.status===422);checks++;
+const reopened={...storedCompleted};delete reopened.status;delete reopened.completedAt;reopened.updatedAt=new Date().toISOString();
+await check('completed itinerary can be explicitly reopened',handlers.trips(request('/api/member/trips','POST',{trip:{...reopened,adminRequest:null}})),(r,d)=>r.ok&&d.items.some(item=>item.id===completedInput.id&&item.status!=='completed'));checks++;
+await check('reopened itinerary can be edited',handlers.trips(request('/api/member/trips','POST',{trip:{...reopened,tripName:'Edited after reopening',adminRequest:null}})),(r,d)=>r.ok&&d.items.some(item=>item.id===completedInput.id&&item.tripName==='Edited after reopening'));checks++;
 await check('save trip with live legacy destination',handlers.trips(request('/api/member/trips','POST',{trip:{...trip,destinations:[{id:legacyPlace.id,day:1}]}})),(r,d)=>r.ok&&d.items.some(item=>item.destinations.some(stop=>stop.id===legacyPlace.id)));checks++;
 let trips=await check('read hosted trip',handlers.trips(request('/api/member/trips')),(r,d)=>r.ok&&d.items.some(item=>item.id===trip.id));checks++;
 await check('submit saved itinerary',handlers.submitTrip(request(`/api/member/trips/${trip.id}/submit`,'POST',{})),(r,d)=>r.ok&&d.request.status==='new');checks++;

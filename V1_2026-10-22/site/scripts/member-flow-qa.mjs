@@ -105,6 +105,11 @@ try{
   assert.equal(completedTrip.response.status,200);
   let memberTrips=await call('/api/member/trips',{cookie});
   assert.equal(memberTrips.data.items.filter(item=>item.status==='completed').length,1);pass();
+  const completedRecord=memberTrips.data.items.find(item=>item.id===trip.id);
+  const rejectedCompletedEdit=await call('/api/member/trips',{method:'POST',body:{trip:{...completedRecord,tripName:'Changed after completion'}},cookie});
+  assert.equal(rejectedCompletedEdit.response.status,422);pass();
+  const unchangedCompletedSave=await call('/api/member/trips',{method:'POST',body:{trip:completedRecord},cookie});
+  assert.equal(unchangedCompletedSave.response.status,200);assert.equal(unchangedCompletedSave.data.items.find(item=>item.id===trip.id).status,'completed');pass();
 
   const saveArticle=await call('/api/saved-articles',{method:'POST',body:{articleId:story.id},cookie});
   assert.equal(saveArticle.response.status,201);
