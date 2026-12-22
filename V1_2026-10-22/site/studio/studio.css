@@ -225,6 +225,26 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .dashboard-backup-tools summary{cursor:pointer;font-weight:600}
 .dashboard-backup-tools form{display:grid;gap:12px;max-width:520px;margin-top:12px}
 .dashboard-backup-tools form label{display:grid;gap:8px;font-size:.82rem;font-weight:600}
+.dashboard-backup-tools{overflow:hidden;border:1px solid #e2d8ca;border-radius:9px;background:#fcfaf6;padding:0}
+.dashboard-backup-tools>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;list-style:none}
+.dashboard-backup-tools>summary::-webkit-details-marker{display:none}
+.dashboard-backup-tools>summary>span:first-child{display:grid;gap:3px}
+.dashboard-backup-tools>summary strong{font-size:.9rem}
+.dashboard-backup-tools>summary small{color:#706e70;font-size:.74rem;font-weight:400}
+.backup-summary-action{flex:none;color:#934c37;font-size:.76rem;font-weight:700}
+.backup-tools-content{display:grid;gap:12px;padding:0 14px 14px}
+.backup-tool-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 20px;padding:16px;border:1px solid #e5dccf;border-radius:7px;background:#fff}
+.backup-tool-card h3{margin:0 0 4px;font:600 1rem Georgia,serif}
+.backup-tool-card p{margin:0;color:#68676a;font-size:.76rem;line-height:1.55}
+.backup-tool-card form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px 14px;max-width:none;margin:0}
+.backup-tool-card form label{min-width:0}
+.backup-tool-card input[type="file"]{padding:9px;background:#fcfaf6}
+.backup-tool-card form button{grid-column:2;grid-row:1;white-space:nowrap}
+.backup-tool-card .backup-file-help,.backup-tool-card [data-import-message]{grid-column:1/-1}
+.backup-tool-card .backup-file-help{font-size:.7rem}
+.backup-tool-card [data-import-message]:empty{display:none}
+.backup-tool-card .button-link{white-space:nowrap}
+@media(max-width:680px){.backup-tool-card{grid-template-columns:minmax(0,1fr)}.backup-tool-card form{grid-template-columns:minmax(0,1fr)}.backup-tool-card form button{grid-column:auto;grid-row:auto}.backup-tool-card .button-link{width:100%;text-align:center}.backup-summary-action{font-size:0}.backup-summary-action::after{content:"Open";font-size:.76rem}}
 .testimonial-admin-editor .direct-image-upload-slot{display:block;margin-top:16px}
 .testimonial-admin-editor .direct-image-upload-slot .direct-image-upload{width:100%;margin:0}
 .dashboard-priority{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin-bottom:18px;padding:22px 24px;border:1px solid #ded4c6;border-left:4px solid var(--gold);border-radius:8px;background:#fff}

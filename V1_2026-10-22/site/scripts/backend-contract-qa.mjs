@@ -221,6 +221,21 @@ await test('export allowlist, fixture/secret screening, deterministic checksum a
   const sql=createWorkingSeedSql(withQuote);assert(sql.includes("Pakistan''s heritage"));
   assert(!/insert into public\.(?:cms_live_snapshots|custom_tour_quote_requests|admin_profiles)/i.test(sql));assert(sql.includes('on conflict(collection,id) do nothing'));
 });
+await test('hidden backup controls stay owner-only and both hosted endpoints enforce backup safety',async()=>{
+  const [exportHandler,importHandler,studio,css,router]=await Promise.all([
+    readFile(new URL('../backend/vercel-handlers/export.js',import.meta.url),'utf8'),
+    readFile(new URL('../backend/vercel-handlers/import.js',import.meta.url),'utf8'),
+    readFile(new URL('../studio/studio.js',import.meta.url),'utf8'),
+    readFile(new URL('../studio/studio.css',import.meta.url),'utf8'),
+    readFile(new URL('../api/[...path].js',import.meta.url),'utf8')
+  ]);
+  assert(exportHandler.includes('request.method !== "GET"')&&exportHandler.includes('requireAdmin(request, ["owner"])')&&exportHandler.includes('content-disposition'));
+  assert(importHandler.includes('request.method !== "POST"')&&importHandler.includes('requireMutationProtection(request)')&&importHandler.includes('requireAdmin(request, ["owner"])')&&importHandler.includes('decodeContentImportPayload'));
+  assert(router.includes('["/api/export"')&&router.includes('["/api/import"'));
+  assert(studio.includes('const showBackupTools = false;')&&studio.includes('if(!isProduction||!showBackupTools||session?.role!=="owner")return ""'));
+  assert(studio.includes('href="/api/export" download')&&studio.includes('request("/api/import"')&&studio.includes('25_000_000')&&studio.includes('4_000_000'));
+  assert(css.includes('.backup-tool-card{display:grid')&&css.includes('.backup-tools-content{display:grid'));
+});
 
 const req=(method='POST',body={},path='/api/custom-tour-quotes',headers={})=>new Request('https://virsapur.test'+path,{method,headers:{origin:'https://virsapur.test','content-type':'application/json',...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
 const valid={heritagePlaceIds:['place-1'],groupSize:4,customerName:'Example Visitor',email:'visitor@example.invalid',phone:'+92 300 1234567',durationPreference:'One day'};
