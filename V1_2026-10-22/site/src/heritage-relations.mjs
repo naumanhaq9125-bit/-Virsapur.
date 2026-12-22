@@ -1,4 +1,5 @@
 // Exact editorial relationships. Geography is deliberately not consulted here.
+import { isCurrentSchedule } from './schedule-visibility.mjs';
 export const isEligibleHeritagePlace = record => record.status === 'published' && record.recordType === 'place' && record.heritageDomain === 'cultural-tangible';
 export const heritagePath = record => `/archives/place/${record.slug}`;
 export function validateHeritageIds(record, heritageRecords) {
@@ -29,7 +30,7 @@ export function deriveHeritageRelations({stories=[],programmes=[],projects=[],ev
   }
   return result;
 }
-export const isUpcomingHeritageOccurrence = (event,now=Date.now()) => event.status === 'published' && ['open','closed'].includes(event.registrationState) && Number.isFinite(Date.parse(event.end || event.start)) && Date.parse(event.end || event.start) >= now;
+export const isUpcomingHeritageOccurrence = (event,now=Date.now()) => event.status === 'published' && ['open','closed'].includes(event.registrationState) && isCurrentSchedule(event,now);
 
 // Existing route-aware URL semantics, shared by templates and search tests.
 export function routeHref(route,target) {
@@ -42,7 +43,7 @@ export function searchableRecords({stories=[],projects=[],programmes=[],events=[
   const ordinary=[...stories,...projects,...programmes,...events].map(record=>{
     const type=record.type || 'programme';
     const path=type==='story'?`/archives/${record.slug}`:type==='project'?`/projects/${record.slug}`:type==='occurrence'?`/whats-on#${record.slug}`:`/service/${record.slug}`;
-    return {id:record.id,title:record.title,summary:record.summary||'',type,typeLabel:type,slug:record.slug,path,searchText:[record.province,record.district,record.location,...(record.tags||[]),...(record.categoryIds||[])].filter(Boolean).join(' ')};
+    return {id:record.id,title:record.title,summary:record.summary||'',type,typeLabel:type,slug:record.slug,path,start:record.start||'',scheduleType:record.scheduleType||'',searchText:[record.province,record.district,record.location,...(record.tags||[]),...(record.categoryIds||[])].filter(Boolean).join(' ')};
   });
   return [...ordinary,...places.filter(isEligibleHeritagePlace).map(place=>({id:place.id,title:place.title,summary:place.summary||'',type:'heritage-place',typeLabel:'Heritage Place',slug:place.slug,path:heritagePath(place),searchText:[place.title,place.shortTitle,...(place.aliases||[]),place.summary,place.heritageCategory,place.designationName,locationText(place)].filter(Boolean).join(' ')}))].map(record=>({...record,url:routeHref('/search',record.path)}));
 }

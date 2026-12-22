@@ -186,9 +186,27 @@
 
   const searchWords = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
   const searchTermsMatch = (text, query) => { const haystack = searchWords(text).join(" "); return searchWords(query).every(word => haystack.includes(word)); };
+  const tripStartIsFuture = value => {
+    const day = String(value || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+    const parsed = new Date(`${day}T00:00:00Z`);
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) return false;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    return day > today;
+  };
+  const expireTripCards = scope => {
+    let removed = 0;
+    scope.querySelectorAll("[data-trip-card-id]").forEach(card => {
+      const start = card.querySelector("time[datetime]")?.getAttribute("datetime");
+      if (!tripStartIsFuture(start)) { card.remove(); removed += 1; }
+    });
+    return removed;
+  };
+  const hadTripCards = document.querySelector("[data-trip-card-id]") !== null;
+  expireTripCards(document);
   const collection = document.querySelector("[data-collection]");
   if (collection) {
-    const records = [...collection.children].filter(child => child.hasAttribute("data-record"));
+    let records = [...collection.children].filter(child => child.hasAttribute("data-record"));
     const search = document.querySelector("[data-collection-search]");
     const filters = [...document.querySelectorAll("[data-filter]")];
     const count = document.querySelector("[data-collection-count]");
@@ -220,7 +238,7 @@
       records.forEach(card => card.hidden = true);
       matches.slice((page - 1) * pageSize, page * pageSize).forEach(card => card.hidden = false);
       if (count) count.textContent = `${matches.length} ${matches.length === 1 ? "result" : "results"}`;
-      if (empty) empty.hidden = matches.length > 0 || records.length === 0;
+      if (empty) empty.hidden = matches.length > 0;
       if (pagination) {
         pagination.replaceChildren(...Array.from({ length: pages }, (_, index) => {
           const button = document.createElement("button"); button.type = "button"; button.textContent = String(index + 1);
@@ -246,6 +264,9 @@
     document.querySelector("[data-collection-filters]")?.addEventListener("reset", () => setTimeout(() => { page = 1; update(); }));
     window.addEventListener("popstate", () => { const query = new URLSearchParams(location.search); if (search) search.value = query.get("q") || ""; filters.forEach(input => { input.value = query.get(input.name || input.dataset.filter) || ""; }); page = 1; update(); });
     update();
+    if (document.body.dataset.route === "/whats-on") window.setInterval(() => { if (expireTripCards(collection)) { records = [...collection.children].filter(child => child.hasAttribute("data-record")); page = 1; update(); } }, 60_000);
+  } else if (hadTripCards) {
+    window.setInterval(() => expireTripCards(document), 60_000);
   }
 
   const escapeResult = value => String(value ?? "").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
@@ -257,7 +278,7 @@
     siteSearch.value = new URLSearchParams(location.search).get("q") || "";
     const update = () => {
       const query = siteSearch.value.trim();
-      const matches = query ? records.filter(item => searchTermsMatch(`${item.title} ${item.summary} ${item.typeLabel||item.type} ${item.searchText||""}`,query)) : [];
+      const matches = query ? records.filter(item => (item.scheduleType!=='heritage-trip'||tripStartIsFuture(item.start))&&searchTermsMatch(`${item.title} ${item.summary} ${item.typeLabel||item.type} ${item.searchText||""}`,query)) : [];
       const pageCount=Math.max(1,Math.ceil(matches.length/pageSize));page=Math.min(page,pageCount);
       if(count)count.textContent=query?`${matches.length} results${matches.length?` · Page ${page} of ${pageCount}`:''}`:'Enter a word or phrase.';
       if (results) results.innerHTML = matches.length ? matches.slice((page-1)*pageSize,page*pageSize).map(item => `<a class="search-result" href="${escapeResult(item.url)}"><small>${escapeResult(item.typeLabel||item.type)}</small><strong>${escapeResult(item.title)}</strong><span>${escapeResult(item.summary || "")}</span></a>`).join("") : query ? '<p class="profile-empty">No results found. Try a different word or phrase.</p>' : '';
@@ -265,6 +286,7 @@
       history.replaceState(null, "", `${location.pathname}${query ? `?q=${encodeURIComponent(siteSearch.value.trim())}` : ""}`);
     };
     siteSearch.addEventListener("input",()=>{page=1;update();}); update();
+    if(records.some(item=>item.scheduleType==='heritage-trip'))window.setInterval(()=>{page=1;update();},60_000);
     window.addEventListener("popstate",()=>{siteSearch.value=new URLSearchParams(location.search).get("q")||"";page=1;update();});
   }
 

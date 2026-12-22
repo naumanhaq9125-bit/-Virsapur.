@@ -14,6 +14,7 @@ import {createTripBookingStore} from './trip-booking-store.mjs';
 import {createBookingMailer} from './booking-mailer.mjs';
 import {validateContentInput} from '../src/cms/validation.mjs';
 import {isValidDateOnly,isValidPersonName,isValidOptionalPhone} from '../src/input-validation.mjs';
+import {isTripStartDateFuture} from '../src/schedule-visibility.mjs';
 import Safepay from '@sfpy/node-core';
 
 const root = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(/^\/(.:)/, "$1"));
@@ -180,7 +181,7 @@ const server=createServer(async(req,res)=>{
       const trip=events.find(item=>item.id===tripId&&item.status==='published'&&item.scheduleType==='heritage-trip');
       if(!trip)return json(res,404,{ok:false,error:'This trip is not available for reservations.'});
       const remaining=tripBookingStore.available(trip.id,trip.capacity);
-      const open=trip.registrationState==='open'&&Number.isFinite(Date.parse(trip.end))&&Date.parse(trip.end)>=Date.now();
+      const open=trip.registrationState==='open'&&isTripStartDateFuture(trip)&&Number.isFinite(Date.parse(trip.end))&&Date.parse(trip.end)>=Date.now();
       const seatPrice=Number(trip.commerce?.amount);
       const hasSeatPrice=Number.isFinite(seatPrice)&&seatPrice>0&&Math.abs(seatPrice*100-Math.round(seatPrice*100))<=1e-6&&String(trip.commerce?.currency||'PKR').toUpperCase()==='PKR';
       return json(res,200,{ok:true,availableSeats:open?remaining:0,capacity:trip.capacity??null,registrationState:open?'open':'closed',paymentRequired:process.env.PAYMENT_MODE==='safepay',paymentConfigured:safepayPaymentsEnabled,checkoutEnabled:safepayPaymentsEnabled&&hasSeatPrice,seatPrice:hasSeatPrice?seatPrice:null,currency:String(trip.commerce?.currency||'PKR').toUpperCase()});
@@ -200,7 +201,7 @@ const server=createServer(async(req,res)=>{
       if(!isValidOptionalPhone(phone))return json(res,422,{ok:false,error:'Enter a valid phone number with 7 to 15 digits, or leave it blank.'});
       const events=JSON.parse(await readFile(safeContentPath('events'),'utf8'));
       const trip=events.find(item=>item.id===tripId&&item.status==='published'&&item.scheduleType==='heritage-trip');
-      if(!trip||trip.registrationState!=='open'||!Number.isFinite(Date.parse(trip.end))||Date.parse(trip.end)<Date.now())return json(res,409,{ok:false,error:'Reservations are closed for this trip.'});
+      if(!trip||trip.registrationState!=='open'||!isTripStartDateFuture(trip)||!Number.isFinite(Date.parse(trip.end))||Date.parse(trip.end)<Date.now())return json(res,409,{ok:false,error:'Reservations are closed for this trip.'});
       if(bookingAction==='pay'){
         if(process.env.PAYMENT_MODE!=='safepay')return json(res,409,{ok:false,error:'Online payment is not enabled. Choose Request to book instead.'});
         if(!safepayPaymentsEnabled)return json(res,503,{ok:false,error:'Safepay Checkout needs SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY and SAFEPAY_WEBHOOK_SECRET in .env. Restart the server after setup.'});

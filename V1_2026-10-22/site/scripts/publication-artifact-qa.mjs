@@ -10,13 +10,14 @@ assert.throws(() => prepareHostedCmsBuild({ VERCEL: "1", PRODUCTION_CMS_ENABLED:
 
 const publication = {
   content_kind: "record", collection: "events", record_id: "official-trip-123", action: "publish",
-  candidate_data: { id: "official-trip-123", slug: "lahore-trip", status: "published", scheduleType: "heritage-trip", start: "2026-12-02T20:41", end: "2026-12-05T20:41" }
+  candidate_data: { id: "official-trip-123", slug: "lahore-trip", status: "published", scheduleType: "heritage-trip", start: "2026-12-03T20:41", end: "2026-12-05T20:41" }
 };
 const manifest = { routes: [{ route: "/trips/lahore-trip" }] };
 const html = '<article data-trip-card-id="official-trip-123" data-record></article>';
 const now = Date.parse("2026-12-02T15:00:00Z");
 assert.doesNotThrow(() => assertOfficialTripArtifact(publication, manifest, html, now));
 assert.throws(() => assertOfficialTripArtifact(publication, { routes: [] }, html, now), /missing its public trip page/);
+assert.throws(() => assertOfficialTripArtifact(publication, manifest, html, Date.parse("2026-12-03T00:00:00Z")), /still listed after its start date/, "A trip is removed from the schedule as soon as its Pakistan start day begins.");
 assert.throws(() => assertOfficialTripArtifact(publication, manifest, "", now), /missing from What’s On/);
 assert.doesNotThrow(() => assertOfficialTripArtifact({ ...publication, candidate_data: { ...publication.candidate_data, status: "draft" } }, manifest, html, now), "A verified publication action supersedes legacy draft JSON status.");
 assert.throws(() => assertOfficialTripArtifact({ ...publication, candidate_data: { ...publication.candidate_data, demo: true } }, manifest, html, now), /not eligible/);

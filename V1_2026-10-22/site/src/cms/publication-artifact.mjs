@@ -17,7 +17,9 @@ export function assertOfficialTripArtifact(publication, manifest, whatsOnHtml, n
   const escapedId = id.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const cardExists = whatsOnHtml.includes(`data-trip-card-id="${escapedId}"`);
   if (trip?.scheduleType !== "heritage-trip") return;
+  const publishedTrip = { ...trip, status: "published" };
   if (trip.demo) throw new Error(`Official trip ${id} is not eligible for the public website.`);
   if (!routeExists) throw new Error(`Official trip ${id} is missing its public trip page in the candidate website.`);
-  if (isCurrentSchedule(trip, now) && !cardExists) throw new Error(`Official trip ${id} is missing from What’s On in the candidate website.`);
+  if (isCurrentSchedule(publishedTrip, now) && !cardExists) throw new Error(`Official trip ${id} is missing from What’s On in the candidate website.`);
+  if (!isCurrentSchedule(publishedTrip, now) && cardExists) throw new Error(`Official trip ${id} is still listed after its start date in the candidate website.`);
 }

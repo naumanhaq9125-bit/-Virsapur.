@@ -4,6 +4,7 @@ import { cmsConfig } from '../src/cms/config.mjs';
 import { createSupabaseProvider } from '../src/cms/providers/supabase.mjs';
 import { isValidDateOnly, isValidEmailAddress, isValidPersonName, isValidOptionalPhone } from '../src/input-validation.mjs';
 import { eligibleTourPlace, MAX_ITINERARY_PLACES } from '../src/tour-contract.mjs';
+import { isTripStartDateFuture } from '../src/schedule-visibility.mjs';
 import { json, methodNotAllowed, requireSameOrigin, requireMutationProtection, enforceRateLimit, requireMember, requireAdmin } from '../api/_lib/http.js';
 
 const error=(message,status)=>Object.assign(new Error(message),{status});
@@ -189,7 +190,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
       if(!tripBookingsEnabled())return available();if(!['GET','POST'].includes(request.method))return methodNotAllowed(['GET','POST']);
       try{if(request.method==='POST')requireSameOrigin(request);const cms=provider(env,fetcher),url=new URL(request.url);
         if(request.method==='GET'){
-          const tripId=url.searchParams.get('tripId')||'';if(!validId(tripId))throw error('Choose a valid trip.',422);await rateLimit(request,'trip-bookings-availability',60,60);const trip=await liveTrip(cms,tripId);await reconcileDueHolds(cms,tripId);const used=Number(await cms.rpc('official_trip_seats_used',{p_trip_id:tripId})),open=trip.registrationState==='open'&&Date.parse(trip.end)>=Date.now(),remaining=trip.capacity==null?null:Math.max(0,Number(trip.capacity)-used),amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toUpperCase(),priceValid=Number.isFinite(amount)&&amount>0&&Math.abs(amount*100-Math.round(amount*100))<=1e-6&&currency==='PKR',paymentRequired=env.PAYMENT_MODE==='safepay',paymentConfigured=safepayReady();
+          const tripId=url.searchParams.get('tripId')||'';if(!validId(tripId))throw error('Choose a valid trip.',422);await rateLimit(request,'trip-bookings-availability',60,60);const trip=await liveTrip(cms,tripId);await reconcileDueHolds(cms,tripId);const used=Number(await cms.rpc('official_trip_seats_used',{p_trip_id:tripId})),open=trip.registrationState==='open'&&isTripStartDateFuture(trip)&&Date.parse(trip.end)>=Date.now(),remaining=trip.capacity==null?null:Math.max(0,Number(trip.capacity)-used),amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toUpperCase(),priceValid=Number.isFinite(amount)&&amount>0&&Math.abs(amount*100-Math.round(amount*100))<=1e-6&&currency==='PKR',paymentRequired=env.PAYMENT_MODE==='safepay',paymentConfigured=safepayReady();
           return json({ok:true,availableSeats:open?remaining:0,capacity:trip.capacity??null,registrationState:open?'open':'closed',paymentRequired, paymentConfigured,checkoutEnabled:paymentRequired&&paymentConfigured&&priceValid,seatPrice:priceValid?amount:null,currency});
         }
         const auth=await member(request);await rateLimit(request,'trip-bookings-create',8,3600);const input=await readJson(request,4096);if(!input||Object.keys(input).some(key=>!['tripId','fullName','email','phone','seats','bookingAction'].includes(key)))throw error('Only reservation details can be submitted.',422);
@@ -197,7 +198,7 @@ export function createHostedMemberHandlers({env=process.env,rateLimit=enforceRat
         const tripId=String(input.tripId||''),profile=await profileFor(cms,auth.user),fullName=String(input.fullName||profile?.full_name||auth.user.user_metadata?.full_name||'').trim(),email=String(auth.user.email||'').trim().toLowerCase(),phone=typeof input.phone==='string'?input.phone.trim():'',seats=input.seats;
         if(!validId(tripId)||fullName.length<2||fullName.length>80||!isValidPersonName(fullName)||!emailValid(email)||!Number.isInteger(seats)||seats<1||seats>10)throw error('Check your account name and number of seats.',422);
         if(!isValidOptionalPhone(phone))throw error('Enter a valid phone number with 7 to 15 digits, or leave it blank.',422);
-        const trip=await liveTrip(cms,tripId);if(trip.registrationState!=='open'||Date.parse(trip.end)<Date.now())throw error('Reservations are closed for this trip.',409);await reconcileDueHolds(cms,tripId);
+        const trip=await liveTrip(cms,tripId);if(trip.registrationState!=='open'||!isTripStartDateFuture(trip)||Date.parse(trip.end)<Date.now())throw error('Reservations are closed for this trip.',409);await reconcileDueHolds(cms,tripId);
         const pay=input.bookingAction==='pay';if(pay&&!safepayReady())throw error('Online payment is not configured. Choose Request to book instead.',409);
         const amount=Number(trip.commerce?.amount),currency=String(trip.commerce?.currency||'PKR').toLowerCase();if(pay&&(!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-6||amount>999999.99||currency!=='pkr'))throw error('The admin has not set a valid PKR seat price for this trip.',409);
         const bookingId=`VT-${randomUUID()}`;let bookingRows;
