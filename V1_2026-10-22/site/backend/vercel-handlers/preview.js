@@ -18,8 +18,8 @@ const imageSrc = image => {
 // the public stylesheet has not loaded or is served from a stale deployment.
 const previewStyles = `
 *{box-sizing:border-box}body[data-mode="preview"]{margin:0;background:#f5f1e9;color:#252a31;font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.6}
-body[data-mode="preview"] .preview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px clamp(18px,5vw,72px);background:#282b31;color:#fff;border-bottom:3px solid #b56a4c}
-.preview-wordmark{color:#fff;text-decoration:none;font:700 19px/1 Georgia,serif;letter-spacing:.04em}.preview-state{display:flex;align-items:center;gap:12px;font-size:12px}.preview-state strong{padding:5px 9px;border:1px solid #d7b79f;border-radius:999px;color:#f7ddc8;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+body[data-mode="preview"] .preview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px clamp(18px,5vw,72px);background:#fffdfa;color:#30343b;border-bottom:1px solid #e1d8cc}
+.preview-wordmark{color:#30343b;text-decoration:none;font:700 18px/1 Georgia,serif;letter-spacing:.08em}.preview-state{display:flex;align-items:center;gap:12px;color:#666970;font-size:12px}.preview-state strong{padding:5px 10px;border:1px solid #e3c9b8;border-radius:999px;background:#faf2eb;color:#934c37;font-size:10px;letter-spacing:.07em;text-transform:uppercase}
 .authenticated-preview{width:min(100% - 40px,1200px);margin:0 auto;padding:clamp(24px,5vw,64px) 0 80px;min-height:calc(100vh - 58px)}
 .authenticated-preview .page-hero,.authenticated-preview .people-preview,.authenticated-preview .collaborator-preview,.authenticated-preview .testimonial-community-card{overflow:hidden;border:1px solid #e1d8cc;border-radius:16px;background:#fff;box-shadow:0 12px 40px rgba(43,38,32,.06)}
 .authenticated-preview .page-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin:0 auto 34px;padding:clamp(24px,5vw,64px)}.authenticated-preview .page-hero.has-image{grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);align-items:center}

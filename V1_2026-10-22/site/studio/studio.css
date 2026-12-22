@@ -195,6 +195,9 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .workspace>section>.toolbar{margin-bottom:20px;column-gap:16px;row-gap:12px}
 .workspace>section>.toolbar>.primary{margin-right:4px}
 .quick-actions{column-gap:14px;row-gap:12px}
+/* Device previews use a calm paper frame instead of a heavy gray block. */
+.preview-shell{background:#f8f5ef;border:1px solid #e3d9cc;border-radius:10px;padding:clamp(12px,2vw,22px)}
+.preview-shell iframe{border:1px solid #e3d9cc;border-radius:7px;box-shadow:0 8px 28px #342b1f12}
 .nav-group{display:grid;gap:3px;margin:0 0 16px}
 .nav-group-label{padding:5px 12px;color:#bfc0c5;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .sidebar nav{gap:0}

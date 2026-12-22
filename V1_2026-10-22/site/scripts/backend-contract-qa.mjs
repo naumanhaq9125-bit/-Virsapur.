@@ -173,6 +173,9 @@ await test('authenticated record previews render each editor content type and ne
   const handler=await readFile(new URL('../backend/vercel-handlers/preview.js',import.meta.url),'utf8');
   assert(handler.includes('<style>${previewStyles}</style>')&&handler.includes('class="preview-toolbar"')&&handler.includes('Not published'));
   assert(handler.includes('@media(max-width:700px)')&&handler.includes('class="authenticated-preview"'));
+  assert(handler.includes('background:#fffdfa;color:#30343b')&&!handler.includes('background:#282b31;color:#fff'));
+  const studioCss=await readFile(new URL('../studio/studio.css',import.meta.url),'utf8');
+  assert(studioCss.includes('.preview-shell{background:#f8f5ef')&&studioCss.includes('border-radius:7px;box-shadow:0 8px 28px'));
 });
 await test('permanent record deletion is owner-only, audited, and blocked while live',async()=>{
   const endpoint=await readFile(new URL('../backend/vercel-handlers/admin/content-record-delete.js',import.meta.url),'utf8');
