@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+﻿import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -49,6 +49,8 @@ const widths=[320,360,375,390,430,768,1024,1280,1440,1920];
 for(const path of routes){
   const page=await openPage(path,1920,900);
   await page.waitForTimeout(300); // Let client-side canonical/auth redirects settle before viewport measurements.
+  const buttonStyleCheck=await page.evaluate(()=>{const controls=[...document.querySelectorAll('button:not(:disabled):not([aria-disabled="true"]),input[type="button"]:not(:disabled),input[type="submit"]:not(:disabled),input[type="reset"]:not(:disabled),[role="button"]:not([aria-disabled="true"]),.button:not(:disabled):not([aria-disabled="true"])')].filter(element=>{const rect=element.getBoundingClientRect(),style=getComputedStyle(element);return rect.width>0&&rect.height>0&&style.display!=="none"&&style.visibility!=="hidden"});const missing=controls.filter(element=>getComputedStyle(element).cursor!=="pointer").map(element=>(element.innerText||element.getAttribute("aria-label")||element.title||"Action control").trim().slice(0,80));return {checked:controls.length,missing};});
+  report.interactions.push({name:`Action button styling ${path}`,passed:buttonStyleCheck.missing.length===0,...buttonStyleCheck});
   for(const width of widths){
     await page.setViewportSize({width,height:width<600?812:900});
     const metrics=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,h1s:document.querySelectorAll("h1").length,header:Boolean(document.querySelector(".site-header"))}));
@@ -63,6 +65,14 @@ for(const path of routes){
     const metrics=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,workspace:Boolean(document.querySelector("#workspace")),title:Boolean(document.querySelector(".topbar h1"))}));
     report.responsive.push({path:"/studio/",width,passed:metrics.documentWidth<=metrics.viewport+1&&metrics.bodyWidth<=metrics.viewport+1&&metrics.workspace&&metrics.title,metrics});
   }
+  const studioViews=await page.locator('.sidebar [data-view]:not([hidden])').evaluateAll(nodes=>nodes.map(node=>node.dataset.view));
+  let adminButtonCount=0;const adminStyleIssues=[];
+  for(const view of studioViews){
+    await page.locator(`.sidebar [data-view="${view}"]`).click();
+    const controls=await page.evaluate(()=>[...document.querySelectorAll('button:not(:disabled):not([aria-disabled="true"]),input[type="button"]:not(:disabled),input[type="submit"]:not(:disabled),input[type="reset"]:not(:disabled),[role="button"]:not([aria-disabled="true"]),.button:not(:disabled):not([aria-disabled="true"])')].filter(element=>{const rect=element.getBoundingClientRect(),style=getComputedStyle(element);return rect.width>0&&rect.height>0&&style.display!=="none"&&style.visibility!=="hidden"}).map(element=>({label:(element.innerText||element.getAttribute("aria-label")||element.title||"Action control").trim().slice(0,80),pointer:getComputedStyle(element).cursor==="pointer"})));
+    adminButtonCount+=controls.length;for(const control of controls)if(!control.pointer&&adminStyleIssues.length<20)adminStyleIssues.push({view,label:control.label});
+  }
+  report.interactions.push({name:"Admin action button styling",passed:adminStyleIssues.length===0,checked:adminButtonCount,missing:adminStyleIssues});
   await page.close();
 }
 
@@ -115,7 +125,7 @@ for(const path of routes){
   const cards=await page.locator("[data-record]").count();
   await page.locator("[data-collection-search]").fill("architecture");await page.waitForTimeout(100);
   const count=await page.locator("[data-collection-count]").innerText();
-  report.interactions.push({name:"What’s On remains data-driven and filterable",passed:cards>0&&/^1 (?:activity|result)/i.test(count),detail:{cards,count}});
+  report.interactions.push({name:"What\u2019s On remains data-driven and filterable",passed:cards>0&&/^1 (?:activity|result)/i.test(count),detail:{cards,count}});
   await page.close();
 }
 
