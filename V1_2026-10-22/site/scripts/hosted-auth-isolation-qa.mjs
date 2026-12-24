@@ -24,7 +24,8 @@ globalThis.fetch = async (input, options = {}) => {
   const url = new URL(input);
   if (url.pathname === "/rest/v1/rpc/consume_cms_rate_limit") return json(true);
   if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
-    const { email } = JSON.parse(options.body);
+    const { email, password } = JSON.parse(options.body);
+    if (password !== "test-password") return json({ message: "Invalid login credentials" }, 400);
     const admin = email === "owner@example.test";
     return json({ access_token: admin ? "admin-access" : "member-access", refresh_token: admin ? "admin-refresh" : "member-refresh", expires_in: 3600, user: userForToken(admin ? "admin-access" : "member-access") });
   }
@@ -55,6 +56,13 @@ try {
   const adminLoginResponse = await adminLogin.fetch(request("/api/auth-login", memberCookies, "POST", { email: "owner@example.test", password: "test-password" }));
   assert.equal(adminLoginResponse.status, 200);
   assert.deepEqual(setCookieNames(adminLoginResponse), Object.values(adminCookieNames));
+  const invalidAdminLogin = await adminLogin.fetch(request("/api/auth-login", "", "POST", { email: "not-an-email", password: "test-password" }));
+  assert.equal(invalidAdminLogin.status, 422);
+  const extraAdminLoginField = await adminLogin.fetch(request("/api/auth-login", "", "POST", { email: "owner@example.test", password: "test-password", role: "owner" }));
+  assert.equal(extraAdminLoginField.status, 422);
+  const failedAdminLogin = await adminLogin.fetch(request("/api/auth-login", "", "POST", { email: "owner@example.test", password: "wrong-password" }));
+  assert.equal(failedAdminLogin.status, 401);
+  assert.equal((await failedAdminLogin.json()).error, "Incorrect email or password. Please try again.");
   const memberLoginResponse = await memberLogin.fetch(request("/api/auth/login", adminCookies, "POST", { email: "member@example.test", password: "test-password" }));
   assert.equal(memberLoginResponse.status, 200);
   assert.deepEqual(setCookieNames(memberLoginResponse), Object.values(memberCookieNames));

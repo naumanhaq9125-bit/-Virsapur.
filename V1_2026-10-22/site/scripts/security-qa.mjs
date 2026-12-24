@@ -81,9 +81,12 @@ if (/DEMO ONLY|VIRSAPUR DEV SANDBOX|"demo"\s*:\s*true/i.test(textBundle)) fail("
 
 const vercelConfig = JSON.parse(await readFile(join(root, "vercel.json"), "utf8"));
 const configuredHeaders = new Set((vercelConfig.headers ?? []).flatMap(rule => (rule.headers ?? []).map(header => header.key.toLowerCase())));
-const requiredHeaders = ["content-security-policy", "permissions-policy", "referrer-policy", "x-content-type-options", "x-frame-options"];
+const requiredHeaders = ["content-security-policy", "strict-transport-security", "permissions-policy", "referrer-policy", "x-content-type-options", "x-frame-options"];
 const missingHeaders = requiredHeaders.filter(header => !configuredHeaders.has(header));
 missingHeaders.length ? fail("Production security headers", missingHeaders.join(", ")) : pass("Production security headers", requiredHeaders.join(", "));
+const csp = (vercelConfig.headers ?? []).flatMap(rule => rule.headers ?? []).find(header => header.key.toLowerCase() === "content-security-policy")?.value ?? "";
+if (/script-src[^;]*'unsafe-inline'/.test(csp)) fail("Content Security Policy blocks inline scripts", "script-src still permits inline JavaScript.");
+else pass("Content Security Policy blocks inline scripts");
 
 const apiDir = join(root, "api");
 const apiFiles = (await filesUnder(apiDir)).map(path=>relative(apiDir,path).replaceAll('\\','/')).filter(name => name.endsWith(".js") && !name.split('/').includes('_lib'));
