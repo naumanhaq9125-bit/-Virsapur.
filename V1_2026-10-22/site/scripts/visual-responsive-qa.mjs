@@ -48,6 +48,7 @@ const routes=["/preview/","/preview/archives/","/preview/archives/all/","/previe
 const widths=[320,360,375,390,430,768,1024,1280,1440,1920];
 for(const path of routes){
   const page=await openPage(path,1920,900);
+  await page.waitForTimeout(300); // Let client-side canonical/auth redirects settle before viewport measurements.
   for(const width of widths){
     await page.setViewportSize({width,height:width<600?812:900});
     const metrics=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,h1s:document.querySelectorAll("h1").length,header:Boolean(document.querySelector(".site-header"))}));
