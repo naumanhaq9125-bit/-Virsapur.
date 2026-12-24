@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createSupabaseProvider } from "../src/cms/providers/supabase.mjs";
+import { readFile } from "node:fs/promises";
 
 const trip = { id: "trip-qa", title: "QA trip", scheduleType: "heritage-trip", status: "published", registrationState: "open" };
 let bookings = [{ id: "booking-qa" }], live = [{ record_id: trip.id }], writes = [];
@@ -33,4 +34,12 @@ live = [];
 assert.deepEqual(await provider.archiveOfficialTrip(trip.id, "owner-qa"), { liveRemovalRequired: false });
 assert.equal(writes.length, 0, "Retrying an archived trip must not create another revision.");
 
-console.log("Official trip deletion checks passed: booking guard, archive, live removal signal, retry.");
+const studioSource = await readFile(new URL("../studio/studio.js", import.meta.url), "utf8");
+assert.match(studioSource, /current\.status==="archived"\?"Unarchive trip":"Archive trip"/, "Archived trips must expose Unarchive when selected.");
+assert.match(studioSource, /status:restoring\?"draft":"archived"/);
+assert.match(studioSource, /restoring\?\{registrationState:"draft"\}:\{\}/, "Restored trips must remain unavailable until deliberately configured and published.");
+assert.match(studioSource, /if\(!restoring\)showRemovedOfficialTrips=true/, "Archiving a trip must leave it visible for immediate restore.");
+for (const [label, selector] of [["content", "archiveButton.textContent=current.status===\"archived\"?\"Unarchive\":\"Archive\""], ["categories", "current.status===\"archived\"?\"Unarchive\":\"Archive\""], ["collaborators", "current.status===\"archived\"?\"Unarchive\":\"Archive\""], ["people", "current.status===\"archived\"?\"Unarchive profile\":\"Archive profile\""]]) {
+  assert.ok(studioSource.includes(selector), `${label} editor must show Unarchive only for an archived selection.`);
+}
+console.log("Official trip and CMS archive checks passed: booking guard, archive, restore-as-draft controls, live removal signal, retry.");
