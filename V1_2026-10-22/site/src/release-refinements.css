@@ -411,3 +411,11 @@ input[type="search"]::-webkit-search-decoration{display:none}
   .contact-composition form { padding: 18px 14px; }
   .trip-form-shell { padding-inline: 12px; }
 }
+
+/* Public form controls use one font, placeholder tone and checkbox alignment. */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,textarea){font-family:var(--sans)}
+:where(input,textarea)::placeholder{color:var(--stone);opacity:1;font-family:var(--sans)}
+:where(input[type="checkbox"],input[type="radio"]){width:18px;height:18px;min-width:18px;flex:0 0 18px;margin:0;accent-color:var(--terracotta);vertical-align:middle}
+label:has(>input[type="checkbox"]),label:has(>input[type="radio"]){display:flex;align-items:center;gap:10px;line-height:1.4}
+label:has(>input[type="checkbox"])>input[type="checkbox"],label:has(>input[type="radio"])>input[type="radio"]{order:-1}
+.contact-page :where(input,textarea)::placeholder{color:rgba(255,255,255,.78)}

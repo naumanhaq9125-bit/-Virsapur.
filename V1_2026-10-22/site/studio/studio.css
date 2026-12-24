@@ -429,6 +429,11 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
   --line:rgba(48,51,58,.12);
   --red:#8e4c40;
   --terracotta:#b46d4e;
+  --stone:#8b8177;
+  --text-secondary:#5f626a;
+  --text-primary:var(--ink);
+  --surface-soft:#faf8f4;
+  --surface-white:#fff;
   --gold:#c8a25c;
   --white:#fff;
   --serif:"EB Garamond",Georgia,serif;
@@ -500,3 +505,9 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 @media(max-width:760px){.media-library-intro,.media-upload-form,.media-library-filters{grid-template-columns:1fr}.media-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-upload-actions{grid-column:auto}.media-section-heading{align-items:flex-start;flex-direction:column;gap:6px}}
 @media(max-width:420px){.media-library-grid,.media-metadata-grid{grid-template-columns:1fr}.media-upload-actions{align-items:stretch;flex-direction:column}.media-upload-actions button{width:100%}.media-pagination button{flex:1}}
 .sidebar nav[aria-busy="true"] button{opacity:.58;cursor:wait}
+
+/* Admin fields and checkbox labels share the site control rhythm. */
+.workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,textarea){font-family:var(--sans);line-height:1.45}
+.workspace :is(input,textarea)::placeholder{color:var(--stone);opacity:1;font-family:var(--sans)}
+.workspace input[type="checkbox"],.workspace input[type="radio"]{width:18px;height:18px;min-width:18px;max-width:18px;margin:0;flex:0 0 18px;accent-color:var(--terracotta);vertical-align:middle}
+.workspace label:has(>input[type="checkbox"]),.workspace label:has(>input[type="radio"]){display:flex;align-items:center;gap:10px;line-height:1.4}
