@@ -29,11 +29,11 @@ window.VirsapurMediaEditor = async function (panel, { data, save, request, hoste
       <section class="surface media-upload-section" aria-labelledby="media-upload-title">
         <div class="media-section-heading">
           <div><p class="overline">ADD IMAGE</p><h2 id="media-upload-title">Upload to the library</h2></div>
-          <span class="media-step">JPG, PNG or WebP · up to 12 MB</span>
+          <span class="media-step">JPG, PNG or WebP; original up to 12 MB, optimized before upload</span>
         </div>
         <form data-media-upload class="media-upload-form">
           <label>Choose an image<input name="file" type="file" accept="image/jpeg,image/png,image/webp" required><small data-media-file-name>No image selected</small></label>
-          <label>Image description (alt text)<input name="alt" required maxlength="300" placeholder="Describe what is visible in the image"><small>Screen readers use this description.</small></label>
+          <label>Image description (alt text)<input name="alt" required maxlength="180" placeholder="Describe what is visible in the image"><small>Screen readers use this description. Keep it under 180 characters.</small></label>
           <div class="media-upload-actions"><button type="submit" class="primary">Upload image</button><span data-upload-message role="status" aria-live="polite"></span></div>
         </form>
       </section>
@@ -104,7 +104,7 @@ window.VirsapurMediaEditor = async function (panel, { data, save, request, hoste
       <div class="media-section-heading"><div><p class="overline">IMAGE DETAILS</p><h2 tabindex="-1">Edit image information</h2></div><button type="button" class="media-close-editor" data-close-media-editor>Back to images</button></div>
       <p class="media-editor-file">${esc(item.src || item.id)}</p>
       <form data-media-edit class="media-metadata-form">
-        <div class="media-metadata-grid">${fields.map(([key, label, type = "text", required = false]) => `<label>${label}<input name="${key}" type="${type}" value="${esc(item[key] ?? (key.startsWith("focal") ? 50 : ""))}" ${required ? "required maxlength=\"300\"" : ""} ${type === "number" ? "min=\"0\" max=\"100\" step=\"1\"" : ""}></label>`).join("")}</div>
+        <div class="media-metadata-grid">${fields.map(([key, label, type = "text", required = false]) => `<label>${label}<input name="${key}" type="${type}" value="${esc(item[key] ?? (key.startsWith("focal") ? 50 : ""))}" ${required ? "required maxlength=\"180\"" : ""} ${type === "number" ? "min=\"0\" max=\"100\" step=\"1\"" : ""}></label>`).join("")}</div>
         <label class="media-clearance-control"><input type="checkbox" name="productionCleared" ${item.productionCleared ? "checked" : ""}><span><strong>Cleared for public release</strong><small>Only select this after confirming the rights. A source URL and credit or creator are required.</small></span></label>
         <div class="media-metadata-actions"><button type="submit" class="primary">Save image details</button><p data-media-feedback role="status" aria-live="polite"></p></div>
       </form>`;
@@ -178,7 +178,7 @@ window.VirsapurMediaEditor = async function (panel, { data, save, request, hoste
       return;
     }
     if (file.size > 12_000_000) {
-      uploadMessage.textContent = "Choose an image smaller than 12 MB.";
+      uploadMessage.textContent = "Choose an image up to 12 MB.";
       return;
     }
     if (!alt) {
@@ -187,17 +187,32 @@ window.VirsapurMediaEditor = async function (panel, { data, save, request, hoste
       return;
     }
     button.disabled = true;
-    uploadMessage.textContent = "Uploading and preparing image sizes…";
+    uploadMessage.textContent = "Optimizing and uploading image…";
     try {
+      let upload = file;
+      if (typeof createImageBitmap === "function") {
+        const bitmap = await createImageBitmap(file);
+        const ratio = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+        canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close?.();
+        for (const quality of [.85, .7, .55]) {
+          upload = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", quality));
+          if (upload?.size <= 2_800_000) break;
+        }
+      }
+      if (!upload || upload.size > 2_800_000) throw Error("This image could not be optimized below 3 MB. Choose a smaller image and try again.");
       const encoded = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(new Error("The selected image could not be read. Try another file."));
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(upload);
       });
       const result = await request("/api/media", {
         method: "POST",
-        body: JSON.stringify({ name: file.name, mime: file.type, data: encoded, alt, productionCleared: false })
+        body: JSON.stringify({ name: upload.type === "image/webp" ? file.name.replace(/\.[^.]+$/, ".webp") : file.name, mime: upload.type, data: encoded, alt, productionCleared: false })
       });
       if (!result.item?.id) throw Error("The upload completed without returning a saved media record. Refresh the library before trying again.");
       items = [result.item, ...items.filter(item => item.id !== result.item.id)];

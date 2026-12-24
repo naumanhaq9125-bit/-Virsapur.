@@ -9,6 +9,9 @@ import {validateHeritageIds} from '../src/heritage-relations.mjs';
 const passed=[];
 function test(name,fn){fn();passed.push(name);}
 const server=await readFile(new URL('../studio/server.mjs',import.meta.url),'utf8');
+const hostedMedia=await readFile(new URL('../backend/vercel-handlers/media.js',import.meta.url),'utf8');
+const mediaEditor=await readFile(new URL('../studio/media-editor.js',import.meta.url),'utf8');
+const studioStyles=await readFile(new URL('../studio/studio.css',import.meta.url),'utf8');
 const localFunction=server.slice(server.indexOf('function validate(name,'),server.indexOf('function runNode('));
 assert(localFunction.startsWith('function validate('));
 const localValidate=vm.runInNewContext(localFunction+';validate',{validateContentInput,validateHeritageIds});
@@ -20,6 +23,19 @@ test('local collection shape comes from route identity, before any write',()=>{
   assert(localValidate('site',{navigation:{}}).length);
   assert(localValidate('stories',[null]).length);
   assert(server.includes('const errors=validate(name,value,heritageRecords);if(errors.length)return json(res,422'));
+});
+test('hosted image uploads are bounded, type checked, persisted and reloadable',()=>{
+  assert(hostedMedia.includes('readJson(request, 4_000_000)'));
+  assert(hostedMedia.includes('data:${mime};base64,'));
+  assert(hostedMedia.includes('meta.format !=='));
+  assert(hostedMedia.includes('upload(config, originalPath, bytes, mime)'));
+  assert(hostedMedia.includes('uploadPublic(config, derivative640, small)'));
+  assert(hostedMedia.includes('uploadPublic(config, derivative1280, large)'));
+  assert(hostedMedia.includes('await provider.save("media", [item, ...(content.media || [])], session.user.id)'));
+  assert(mediaEditor.includes('upload.size > 2_800_000'));
+  assert(mediaEditor.includes('mime: upload.type'));
+  assert(mediaEditor.includes('maxlength="180"'));
+  assert(studioStyles.includes('input[type="file"]::file-selector-button'));
 });
 const clear={id:'media-one',src:'assets/image.jpg',productionCleared:true,license:'CC BY 4.0',sourceUrl:'https://example.invalid/source',credit:'Creator',relatedHeritageIds:['place-one'],derivatives:{webp640:'assets/image-640.webp',webp1280:'assets/image-1280.webp'}};
 const place={id:'place-one',title:'Place',image:null};
