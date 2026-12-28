@@ -39,7 +39,8 @@ const browserPath = process.env.VIRSAPUR_BROWSER_PATH || [join(process.env.PROGR
 const browser = await chromium.launch({ headless: true, ...(browserPath ? { executablePath: browserPath } : {}), args: ['--disable-gpu'] });
 const report = { startedAt: new Date().toISOString(), routeCount: routes.length, viewports: [375, 768, 1440], routes: [], brokenInternalLinks: [], brokenImages: [], unnamedLinks: [], unlabelledFields: [], unnamedActions: [], responsiveOverflows: [], navigationFailures: [], emptyStateIssues: [] };
 let next = 0;
-const workerCount = Math.min(5, routes.length);
+const requestedWorkers = Number(process.env.VIRSAPUR_ROUTE_QA_WORKERS || 3);
+const workerCount = Math.min(Math.max(1, Number.isInteger(requestedWorkers) ? requestedWorkers : 3), routes.length);
 
 async function worker() {
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 1 });
@@ -59,7 +60,7 @@ async function worker() {
     const route = routes[next++].route;
     let response;
     try {
-      response = await page.goto(`${origin}${route}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      response = await page.goto(`${origin}${route}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await page.waitForLoadState('load', { timeout: 7000 }).catch(() => {});
       // Some legacy routes are published as meta-refresh aliases. Let the browser
       // finish that canonical redirect before measuring or starting the next route.
