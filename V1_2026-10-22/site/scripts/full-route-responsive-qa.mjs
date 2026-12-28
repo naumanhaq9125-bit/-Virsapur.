@@ -1,0 +1,121 @@
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { extname, join, resolve, sep } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const root = resolve('dist-production');
+const manifest = JSON.parse(await readFile(join(root, 'route-manifest.json'), 'utf8'));
+const routes = manifest.routes;
+const routePaths = new Set(routes.map(({ route }) => normalizeRoute(route)));
+const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2', '.xml':'application/xml; charset=utf-8' };
+
+function normalizeRoute(value) {
+  const pathname = new URL(value, 'https://audit.invalid').pathname.replace(/\/{2,}/g, '/');
+  return pathname === '/' ? '/' : `${pathname.replace(/\/$/, '')}/`;
+}
+
+const server = createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    let file = resolve(root, `.${pathname}`);
+    if (file !== root && !file.startsWith(`${root}${sep}`)) throw new Error('Path outside production output');
+    if (existsSync(file) && (await stat(file)).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file) && !extname(file)) file = join(file, 'index.html');
+    const data = await readFile(file);
+    response.writeHead(200, { 'content-type': mime[extname(file)] || 'application/octet-stream' });
+    response.end(data);
+  } catch {
+    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end('Not found');
+  }
+});
+server.listen(0, '127.0.0.1');
+await new Promise((resolveListen) => server.once('listening', resolveListen));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const browserPath = process.env.VIRSAPUR_BROWSER_PATH || [join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Google/Chrome/Application/chrome.exe'), join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Google/Chrome/Application/chrome.exe')].find(existsSync);
+const browser = await chromium.launch({ headless: true, ...(browserPath ? { executablePath: browserPath } : {}), args: ['--disable-gpu'] });
+const report = { startedAt: new Date().toISOString(), routeCount: routes.length, viewports: [375, 768, 1440], routes: [], brokenInternalLinks: [], unnamedActions: [], responsiveOverflows: [], navigationFailures: [] };
+let next = 0;
+const workerCount = Math.min(5, routes.length);
+
+async function worker() {
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 1 });
+  async function evaluateAfterRedirect(callback) {
+    let lastError;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try { return await page.evaluate(callback); }
+      catch (error) {
+        lastError = error;
+        if (!String(error?.message || error).includes('Execution context was destroyed')) throw error;
+        await page.waitForTimeout(250);
+      }
+    }
+    throw lastError;
+  }
+  while (next < routes.length) {
+    const route = routes[next++].route;
+    let response;
+    try {
+      response = await page.goto(`${origin}${route}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await page.waitForLoadState('load', { timeout: 7000 }).catch(() => {});
+      // Some legacy routes are published as meta-refresh aliases. Let the browser
+      // finish that canonical redirect before measuring or starting the next route.
+      await page.waitForTimeout(350);
+      await page.waitForLoadState('load', { timeout: 3000 }).catch(() => {});
+      if (!response?.ok()) {
+        report.navigationFailures.push({ route, status: response?.status() || 0 });
+        continue;
+      }
+      const pageData = await evaluateAfterRedirect(() => {
+        const links = [...document.querySelectorAll('a[href]')].map((anchor) => ({ href: anchor.href, raw: anchor.getAttribute('href'), name: (anchor.innerText || anchor.getAttribute('aria-label') || anchor.title || [...anchor.querySelectorAll('img[alt]')].map((img) => img.alt).join(' ')).trim() }));
+        const actions = [...document.querySelectorAll('button, input[type="button"], input[type="submit"]')].filter((control) => !control.disabled).map((control) => ({ name: (control.innerText || control.value || control.getAttribute('aria-label') || control.title || '').trim(), type: control.type || control.tagName.toLowerCase() }));
+        return { links, actions };
+      });
+      // Resize the actual viewport and measure layout after styles recalculate.
+      for (const width of [375, 768, 1440]) {
+        await page.setViewportSize({ width, height: width < 500 ? 812 : 900 });
+        await page.waitForTimeout(35);
+        const measurement = await evaluateAfterRedirect(() => ({ width: innerWidth, scrollWidth: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0), clientWidth: document.documentElement.clientWidth }));
+        if (measurement.scrollWidth > measurement.clientWidth + 1) report.responsiveOverflows.push({ route, ...measurement });
+      }
+      for (const link of pageData.links) {
+        const raw = link.raw || '';
+        if (!raw || raw.startsWith('#') || /^(?:mailto:|tel:|javascript:|data:)/i.test(raw)) continue;
+        const target = new URL(link.href);
+        if (target.origin !== origin) continue;
+        if (target.pathname.startsWith('/api/')) continue;
+        const normalized = normalizeRoute(target.pathname);
+        if (routePaths.has(normalized)) continue;
+        if (extname(target.pathname)) {
+          const linkedFile = resolve(root, `.${decodeURIComponent(target.pathname)}`);
+          if (!linkedFile.startsWith(`${root}${sep}`) || !existsSync(linkedFile)) report.brokenInternalLinks.push({ source: route, href: raw, target: target.pathname });
+        } else {
+          report.brokenInternalLinks.push({ source: route, href: raw, target: normalized });
+        }
+      }
+      for (const action of pageData.actions) if (!action.name) report.unnamedActions.push({ route, type: action.type });
+      report.routes.push(route);
+    } catch (error) {
+      report.navigationFailures.push({ route, error: String(error?.message || error) });
+    }
+  }
+  await page.close();
+}
+
+try {
+  await Promise.all(Array.from({ length: workerCount }, worker));
+} finally {
+  await browser.close();
+  await new Promise((resolveClose) => server.close(resolveClose));
+}
+
+report.finishedAt = new Date().toISOString();
+report.passed = report.routes.length === report.routeCount && report.navigationFailures.length === 0 && report.responsiveOverflows.length === 0 && report.brokenInternalLinks.length === 0 && report.unnamedActions.length === 0;
+const output = resolve('qa-artifacts/full-route-responsive-report.json');
+await (await import('node:fs/promises')).mkdir(resolve('qa-artifacts'), { recursive: true });
+await (await import('node:fs/promises')).writeFile(output, `${JSON.stringify(report, null, 2)}\n`);
+console.log(JSON.stringify({ passed: report.passed, visited: report.routes.length, routes: report.routeCount, viewportsPerRoute: report.viewports.length, responsiveOverflows: report.responsiveOverflows.slice(0, 40), responsiveOverflowCount: report.responsiveOverflows.length, brokenInternalLinks: report.brokenInternalLinks.slice(0, 40), brokenInternalLinkCount: report.brokenInternalLinks.length, navigationFailures: report.navigationFailures.slice(0, 30), navigationFailureCount: report.navigationFailures.length, unnamedActionCount: report.unnamedActions.length, report: output }, null, 2));
+if (!report.passed) process.exitCode = 1;

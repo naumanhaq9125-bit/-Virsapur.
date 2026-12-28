@@ -398,6 +398,13 @@ label > input[type="checkbox"] { order: -1; flex: 0 0 18px; width: 18px; height:
 .workspace [data-save-state][data-feedback="success"]{color:#35634a;font-weight:600}
 .workspace [data-save-state][data-feedback="error"]{color:#9d3d33;font-weight:600}
 .workspace .record-flag-options,.workspace .category-choices>div{align-items:center}
+/* Give Admin content editors the full tablet width so split record forms cannot force horizontal scrolling. */
+@media (min-width: 761px) and (max-width: 850px) {
+  .studio-shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: relative; top: auto; height: auto; overflow: visible; }
+  .sidebar nav, .sidebar .nav-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sidebar .nav-group-label { grid-column: 1 / -1; }
+}
 
 /* Navigation uses two direct form actions; Site Settings and SEO use .form-actions. */
 .editor-form:has(.module-row[data-nav])>button.primary{margin-right:12px}

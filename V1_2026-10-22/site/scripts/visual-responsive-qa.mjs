@@ -32,17 +32,19 @@ async function capture(name,path,{width=1440,height=1000,selector,fullPage=true}
   report.screenshots.push({name,path,width,height,selector:selector||null,file:target});await page.close();
 }
 
-await capture("01-home-desktop-full","/preview/",{height:1100});
-await capture("02-archives-desktop-full","/preview/archives/",{height:1000});
-await capture("03-category-desktop-full","/preview/archives/category/archaeology-and-ancient-civilisations/",{height:1000});
-await capture("04-archives-all-desktop-full","/preview/archives/all/",{height:1000});
-await capture("05-story-desktop-full","/preview/archives/demo-courtyard-notes/",{height:1000});
-await capture("06-programmes-desktop-full","/preview/programmes/",{height:1000});
-await capture("07-programmes-mobile-full","/preview/programmes/",{width:375,height:812});
-await capture("08-home-themes-desktop","/preview/",{selector:".theme-band",fullPage:false});
-await capture("09-home-purpose-desktop","/preview/",{selector:".home-purpose",fullPage:false});
-await capture("10-global-header-desktop","/preview/",{selector:".site-header",fullPage:false});
-await capture("11-cultural-events-mobile","/preview/programmes/",{width:375,height:812,selector:".editorial-panel--programme:last-child",fullPage:false});
+if(process.env.VIRSAPUR_QA_SKIP_SCREENSHOTS!=="1"){
+  await capture("01-home-desktop-full","/preview/",{height:1100});
+  await capture("02-archives-desktop-full","/preview/archives/",{height:1000});
+  await capture("03-category-desktop-full","/preview/archives/category/archaeology-and-ancient-civilisations/",{height:1000});
+  await capture("04-archives-all-desktop-full","/preview/archives/all/",{height:1000});
+  await capture("05-story-desktop-full","/preview/archives/demo-courtyard-notes/",{height:1000});
+  await capture("06-programmes-desktop-full","/preview/programmes/",{height:1000});
+  await capture("07-programmes-mobile-full","/preview/programmes/",{width:375,height:812});
+  await capture("08-home-themes-desktop","/preview/",{selector:".theme-band",fullPage:false});
+  await capture("09-home-purpose-desktop","/preview/",{selector:".home-purpose",fullPage:false});
+  await capture("10-global-header-desktop","/preview/",{selector:".site-header",fullPage:false});
+  await capture("11-cultural-events-mobile","/preview/programmes/",{width:375,height:812,selector:".editorial-panel--programme:last-child",fullPage:false});
+}
 
 const routes=["/preview/","/preview/archives/","/preview/archives/all/","/preview/archives/category/archaeology-and-ancient-civilisations/","/preview/archives/demo-courtyard-notes/","/preview/programmes/","/preview/service/cultural-events-and-collaborations/","/preview/whats-on/","/preview/our-work/","/preview/projects/demo-courtyard-recording/","/preview/why-virsapur/","/preview/heritage-map/","/preview/tours/","/preview/tours/custom/","/preview/trips/official-trip-1795439902076/","/preview/search/","/preview/login/","/preview/signup/","/preview/profile/","/preview/profile/enquiries/","/preview/image-credits/","/preview/contact/"];
 const widths=[320,360,375,390,430,768,1024,1280,1440,1920];
@@ -66,13 +68,21 @@ for(const path of routes){
     report.responsive.push({path:"/studio/",width,passed:metrics.documentWidth<=metrics.viewport+1&&metrics.bodyWidth<=metrics.viewport+1&&metrics.workspace&&metrics.title,metrics});
   }
   const studioViews=await page.locator('.sidebar [data-view]:not([hidden])').evaluateAll(nodes=>nodes.map(node=>node.dataset.view));
-  let adminButtonCount=0;const adminStyleIssues=[];
+  let adminButtonCount=0;const adminStyleIssues=[];const adminNavigationIssues=[];
   for(const view of studioViews){
     await page.locator(`.sidebar [data-view="${view}"]`).click();
+    const activeView=await page.locator(`.sidebar [data-view="${view}"]`).getAttribute("aria-current");
+    if(activeView!=="page")adminNavigationIssues.push({view,activeView});
+    for(const width of [375,768,1440]){
+      await page.setViewportSize({width,height:width<500?812:900});
+      const metrics=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,workspace:Boolean(document.querySelector("#workspace")),title:Boolean(document.querySelector(".topbar h1"))}));
+      report.responsive.push({path:`/studio/${view}`,width,passed:metrics.documentWidth<=metrics.viewport+1&&metrics.bodyWidth<=metrics.viewport+1&&metrics.workspace&&metrics.title,metrics});
+    }
     const controls=await page.evaluate(()=>[...document.querySelectorAll('button:not(:disabled):not([aria-disabled="true"]),input[type="button"]:not(:disabled),input[type="submit"]:not(:disabled),input[type="reset"]:not(:disabled),[role="button"]:not([aria-disabled="true"]),.button:not(:disabled):not([aria-disabled="true"])')].filter(element=>{const rect=element.getBoundingClientRect(),style=getComputedStyle(element);return rect.width>0&&rect.height>0&&style.display!=="none"&&style.visibility!=="hidden"}).map(element=>({label:(element.innerText||element.getAttribute("aria-label")||element.title||"Action control").trim().slice(0,80),pointer:getComputedStyle(element).cursor==="pointer"})));
     adminButtonCount+=controls.length;for(const control of controls)if(!control.pointer&&adminStyleIssues.length<20)adminStyleIssues.push({view,label:control.label});
   }
   report.interactions.push({name:"Admin action button styling",passed:adminStyleIssues.length===0,checked:adminButtonCount,missing:adminStyleIssues});
+  report.interactions.push({name:"Admin sidebar navigation activates every view",passed:adminNavigationIssues.length===0,checked:studioViews.length,missing:adminNavigationIssues});
   await page.close();
 }
 
