@@ -322,10 +322,21 @@
   async function uploadOwnedImage(form,type){const file=form.elements.directImageFile?.files?.[0];if(!file)return null;if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Choose a JPG, PNG or WebP image.");if(!form.elements.directImageRights?.checked)throw Error("Confirm you have permission to publish this image.");const imageAlt=form.elements.directImageAlt?.value.trim();if(!imageAlt)throw Error("Add descriptive alt text for this image.");const status=form.querySelector("[data-direct-image-status]");status.textContent="Processing and uploading image…";let upload=file;if(typeof createImageBitmap==="function"){const bitmap=await createImageBitmap(file);const ratio=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();for(const quality of [.85,.7,.55]){upload=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));if(upload?.size<=2_800_000)break;}}if(!upload||upload.size>2_800_000)throw Error("This image is too large. Choose one under 3 MB or resize it first.");const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Could not read the image."));reader.readAsDataURL(upload);});const name=upload.type==="image/webp"?file.name.replace(/\.[^.]+$/,".webp"):file.name;const result=await request("/api/media",{method:"POST",body:JSON.stringify({name,mime:upload.type,data:encoded,alt:imageAlt,ownedPhoto:true,assetKind:type==="collaborators"?"logo":"photograph",approvedUsage:`Virsapur ${type} publication`})});data.media=[result.item,...(data.media||[])];form.dataset.uploadedMediaId=result.item.id;const heritageImage=form.querySelector('[data-local-field="image"]');if(heritageImage)heritageImage.value=result.item.src;const heritageAlt=form.querySelector('[data-local-field="imageAlt"]');if(heritageAlt)heritageAlt.value=result.item.alt;applyImageMetadata(form,result.item);if(form.elements.directImageFile)form.elements.directImageFile.value="";if(form.elements.directImageRights)form.elements.directImageRights.checked=false;status.textContent=type==="collaborators"?"Logo added to the Media Library. Save the collaborator to link it, then publish.":"Photo added to the Media Library. Save the record to link it, then publish.";return result.item;}
   function drawDirectImagePreview(form,value){
     const preview=form.querySelector('[data-direct-image-preview]');if(!preview)return;
-    preview.replaceChildren();const image=typeof value==='string'?{src:value}:value||{};
+    preview.replaceChildren();delete preview.dataset.imageUnavailable;const image=typeof value==='string'?{src:value}:value||{};
     if(!image.src){preview.textContent='No cover uploaded yet.';return;}
     const photo=document.createElement('img');photo.src=image.src.startsWith('assets/')?`/${image.src}`:image.src;photo.alt=image.alt||'Current cover';photo.loading='lazy';
-    const label=document.createElement('span');label.textContent=image.alt||'Current cover';preview.append(photo,label);
+    const label=document.createElement('span');label.textContent=image.alt||'Current cover';
+    photo.addEventListener('error',()=>{
+      if(/(?:^|\/)hero-badshahi(?:-\d+)?\.(?:jpg|jpeg|webp|png)$/i.test(image.src||'')){
+        photo.src='/assets/optimized/release-badshahi-courtyard-640.webp';
+        photo.alt=image.alt||'Badshahi Mosque courtyard';
+        return;
+      }
+      photo.remove();
+      label.textContent=`${image.alt||'Current cover'} — this image is unavailable in the current release. Re-upload it or choose a released Media Library image.`;
+      preview.dataset.imageUnavailable='true';
+    },{once:true});
+    preview.append(photo,label);
   }
   function attachDirectImageUpload(form,type,item){
     if(type==="events")return;

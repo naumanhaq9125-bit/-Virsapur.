@@ -211,6 +211,7 @@
     const filters = [...document.querySelectorAll("[data-filter]")];
     const count = document.querySelector("[data-collection-count]");
     const empty = document.querySelector("[data-collection-empty]");
+    const noUpcomingTrips = collection.querySelector("[data-no-upcoming-trips]");
     const pagination = document.querySelector("[data-pagination]");
     const pageSize = 9;
     let page = 1;
@@ -238,7 +239,8 @@
       records.forEach(card => card.hidden = true);
       matches.slice((page - 1) * pageSize, page * pageSize).forEach(card => card.hidden = false);
       if (count) count.textContent = `${matches.length} ${matches.length === 1 ? "result" : "results"}`;
-      if (empty) empty.hidden = matches.length > 0;
+      if (noUpcomingTrips) noUpcomingTrips.hidden = records.length > 0;
+      if (empty) empty.hidden = matches.length > 0 || records.length === 0;
       if (pagination) {
         pagination.replaceChildren(...Array.from({ length: pages }, (_, index) => {
           const button = document.createElement("button"); button.type = "button"; button.textContent = String(index + 1);
