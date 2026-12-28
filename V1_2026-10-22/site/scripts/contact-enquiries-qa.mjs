@@ -5,6 +5,7 @@ import { createMemberContactEnquiryHandler } from '../backend/vercel-handlers/me
 
 const base=await readFile(new URL('../backend/supabase/migrations/20261208190000_contact_enquiries.sql',import.meta.url),'utf8');
 const upgrade=await readFile(new URL('../backend/supabase/migrations/20261209120000_member_contact_enquiries.sql',import.meta.url),'utf8');
+const studioSource=await readFile(new URL('../studio/studio.js',import.meta.url),'utf8');
 for(const phrase of ['create table if not exists public.contact_enquiries','enable row level security','grant select, insert, update on public.contact_enquiries to service_role'])assert.ok(base.includes(phrase));
 for(const phrase of ['member_user_id uuid references auth.users(id)','add column if not exists reply','contact_enquiries_member_date',"notify pgrst, 'reload schema'"])assert.ok(upgrade.includes(phrase));
 
@@ -68,9 +69,12 @@ assert.equal((await (await memberHandler.fetch(new Request('https://virsapur.tes
 const closed=await handler.fetch(patch({status:'closed',internalNotes:'Resolved privately.'}));
 assert.equal(closed.status,200);
 assert.equal((await closed.json()).item.status,'closed');
+assert(studioSource.includes("status:sendReply?(statusInput.value==='closed'?'closed':'replied'):statusInput.value"),'Sending a reply must preserve an explicitly selected Closed status.');
+const finalReply=await handler.fetch(patch({status:'closed',reply:'Final follow-up for the member.',internalNotes:'Resolved privately.'}));
+assert.equal(finalReply.status,200);
 const afterStatusSave=(await (await memberHandler.fetch(new Request('https://virsapur.test/api/member/contact-enquiries'))).json()).items[0];
 assert.equal(afterStatusSave.status,'closed');
-assert.equal(afterStatusSave.reply,'Thank you. We will be in touch.');
+assert.equal(afterStatusSave.reply,'Final follow-up for the member.');
 assert.equal((await handler.fetch(new Request('https://virsapur.test/api/contact-enquiries'))).status,200);
 assert.equal((await createMemberContactEnquiryHandler({member:async()=>{throw Object.assign(new Error('Sign in required.'),{status:401});},provider}).fetch(new Request('https://virsapur.test/api/member/contact-enquiries'))).status,401);
 for(let i=0;i<100;i++)rows.push({...rows[0],id:`CE-${String(i).padStart(8,'0')}-3333-4333-8333-333333333333`});

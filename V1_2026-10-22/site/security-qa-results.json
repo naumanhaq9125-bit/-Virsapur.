@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T15:45:34.965Z",
+  "generatedAt": "2026-12-28T13:21:18.509Z",
   "output": "dist-production",
   "offlineOnly": false,
   "passed": true,
@@ -42,7 +42,12 @@
     {
       "name": "Production security headers",
       "status": "PASS",
-      "detail": "content-security-policy, permissions-policy, referrer-policy, x-content-type-options, x-frame-options"
+      "detail": "content-security-policy, strict-transport-security, permissions-policy, referrer-policy, x-content-type-options, x-frame-options"
+    },
+    {
+      "name": "Content Security Policy blocks inline scripts",
+      "status": "PASS",
+      "detail": ""
     },
     {
       "name": "Hobby serverless function limit",
