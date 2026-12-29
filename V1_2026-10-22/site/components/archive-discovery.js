@@ -121,7 +121,7 @@ export function initArchiveDiscovery(root) {
   form.addEventListener('submit',event=>{event.preventDefault();apply();});
   form.addEventListener('change',event=>{if(event.target.name!=='q')apply();});
   form.addEventListener('input',event=>{if(event.target.name==='q'){clearTimeout(timer);timer=setTimeout(()=>apply(),250);}});
-  form.addEventListener('reset',()=>{clearTimeout(timer);state=archiveState({},options);render({historyMode:'pushState'});queueMicrotask(()=>{for(const key of fields){const control=form.elements.namedItem(key);if(control)control.value=state[key];}});});
+  form.addEventListener('reset',event=>{event.preventDefault();clearTimeout(timer);state=archiveState({},options);render({historyMode:'pushState'});});
   pagination.addEventListener('click',event=>{const link=event.target.closest('[data-archive-page]');if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;event.preventDefault();clearTimeout(timer);state.page=Number(link.dataset.archivePage);render({historyMode:'pushState',focus:true});});
   window.addEventListener('popstate',()=>{clearTimeout(timer);state=readUrl();render();});
   state=readUrl();render({historyMode:'replaceState'});

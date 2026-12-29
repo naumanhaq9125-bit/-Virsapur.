@@ -41,8 +41,11 @@ for(const size of [100,250,500]){
  assert.equal((html.match(/<article class="editorial-panel /g)||[]).length,12,'only one page of cards rendered');
  for(const name of ['q','category','province','district','tag','type'])assert.equal((html.match(new RegExp(`name="${name}"`,'g'))||[]).length,1,`${name} filter appears exactly once`);
  assert.match(html,/<details class="archive-advanced-filters"/,'secondary filters use progressive disclosure');
- assert.match(html,/<button class="button primary" type="submit">Search Archive<\/button>/,'search has a clear submit action');
- assert.match(html,/<button class="filter-reset" type="reset">Clear filters<\/button>/,'clear action resets the form');
+ assert.match(html,/<button class="button primary" type="submit">Search stories<\/button>/,'search has a clear submit action');
+ assert.match(html,/<button class="button secondary filter-reset" type="reset">Clear filters<\/button>/,'clear action is a visible theme-matched reset button');
+ const categoryHtml=api.render('/archives/category/architecture',{lockedCategory:'cat-1'});
+ assert.match(categoryHtml,/<button class="button secondary filter-reset" type="reset">Clear filters<\/button>/,'category pages keep a clear reset action');
+ assert.match(categoryHtml,/name="category" disabled/,'category search retains its locked collection context');
  assert(!html.includes('PRIVATE_'));
  results.push({size,pages:first.pages,initialCards:first.records.length,indexBytes:Buffer.byteLength(JSON.stringify(index))});
 }
