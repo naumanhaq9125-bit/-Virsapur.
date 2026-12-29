@@ -73,7 +73,7 @@ for(const path of routes){
     await page.locator(`.sidebar [data-view="${view}"]`).click();
     const activeView=await page.locator(`.sidebar [data-view="${view}"]`).getAttribute("aria-current");
     if(activeView!=="page")adminNavigationIssues.push({view,activeView});
-    for(const width of [375,768,1440]){
+    for(const width of [320,375,768,1440]){
       await page.setViewportSize({width,height:width<500?812:900});
       const metrics=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,workspace:Boolean(document.querySelector("#workspace")),title:Boolean(document.querySelector(".topbar h1"))}));
       report.responsive.push({path:`/studio/${view}`,width,passed:metrics.documentWidth<=metrics.viewport+1&&metrics.bodyWidth<=metrics.viewport+1&&metrics.workspace&&metrics.title,metrics});
@@ -83,6 +83,16 @@ for(const path of routes){
   }
   report.interactions.push({name:"Admin action button styling",passed:adminStyleIssues.length===0,checked:adminButtonCount,missing:adminStyleIssues});
   report.interactions.push({name:"Admin sidebar navigation activates every view",passed:adminNavigationIssues.length===0,checked:studioViews.length,missing:adminNavigationIssues});
+  await page.setViewportSize({width:375,height:812});
+  const mobileToggle=page.locator('[data-sidebar-toggle]'),mobileNav=page.locator('#studio-navigation');
+  const collapsedInitially=await mobileToggle.getAttribute('aria-expanded')==='false'&&!await mobileNav.isVisible();
+  const workspaceTop=await page.locator('.workspace').evaluate(element=>element.getBoundingClientRect().top);
+  await mobileToggle.click();
+  const opens=await mobileToggle.getAttribute('aria-expanded')==='true'&&await mobileNav.isVisible();
+  await page.locator('.sidebar [data-view="media"]').click();
+  const closesOnSelection=await mobileToggle.getAttribute('aria-expanded')==='false'&&!await mobileNav.isVisible();
+  const mediaSelected=await page.locator('.sidebar [data-view="media"]').getAttribute('aria-current')==='page';
+  report.interactions.push({name:"Mobile Admin menu collapses, opens and closes after navigation",passed:collapsedInitially&&workspaceTop<350&&opens&&closesOnSelection&&mediaSelected,detail:{collapsedInitially,workspaceTop,opens,closesOnSelection,mediaSelected}});
   await page.close();
 }
 

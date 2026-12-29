@@ -217,6 +217,13 @@
   }
   function enhanceNavigation(){
     const nav=document.querySelector('.sidebar nav');
+    const mobileToggle=document.querySelector('[data-sidebar-toggle]');
+    if(nav&&mobileToggle&&!mobileToggle.dataset.bound){
+      const setOpen=open=>{nav.classList.toggle('is-open',open);mobileToggle.setAttribute('aria-expanded',String(open));mobileToggle.textContent=open?'Close admin menu':'Open admin menu';};
+      mobileToggle.addEventListener('click',()=>setOpen(mobileToggle.getAttribute('aria-expanded')!=='true'));
+      nav.addEventListener('click',event=>{if(event.target.closest('[data-view]')&&window.matchMedia('(max-width:760px)').matches)setOpen(false);});
+      mobileToggle.dataset.bound='true';
+    }
     if(!nav||nav.dataset.grouped)return;
     const groups=[
       ['Overview',['dashboard','preview']],
