@@ -317,6 +317,9 @@ body[data-mode="preview"] .dev-bar {
 }
 
 .filters button { min-height: 46px; padding: 0 18px; }
+.filters .filter-reset.button.secondary { border: 1px solid var(--slate); background: var(--slate); color: #fff; text-decoration: none; }
+.filters .filter-reset.button.secondary:hover,
+.filters .filter-reset.button.secondary:focus-visible { background: var(--ink); border-color: var(--ink); color: #fff; }
 .filters--archive,
 .filters--whats-on { grid-template-columns: minmax(200px, 1.6fr) repeat(3, minmax(130px, 1fr)) minmax(110px, .7fr) auto; }
 .filters--whats-on { grid-template-columns: minmax(190px, 1.7fr) repeat(3, minmax(125px, 1fr)) auto; }
